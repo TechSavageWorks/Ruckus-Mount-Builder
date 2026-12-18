@@ -5,8 +5,8 @@ open. Update it after every meaningful change.
 
 ## Current state
 
-- **Version:** 1.0.0, the first release. Repository `TechSavageWorks/Ruckus-Mount-Builder` (public, no license
-  chosen), default branch `main`. Releases and the update feed are on the same repository.
+- **Version:** 1.0.1. 1.0.0 (the first release) could not build the part on the owner's PC; 1.0.1 fixes it.
+  Repository `TechSavageWorks/Ruckus-Mount-Builder` (public, no license chosen), default branch `main`. Releases and the update feed are on the same repository.
 - **Scope approved by the owner (2026-12-18):** a public repository in TechSavageWorks; signed releases published by
   the release workflow (push, PR, merge on green checks, signed release); fold-open mount only; every Fusion user
   parameter editable; 3MF as a Bambu Studio project without G-code. This is history, not a standing grant for other
@@ -40,7 +40,7 @@ node node_modules/electron/install.js   # only if node_modules/electron/dist/ele
 npm run check                           # layout check and node --test "tests/*.test.cjs"
 npm start
 npm run build:windows                   # unsigned portable EXE in dist/ (about 14 minutes on the owner's PC)
-node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.0_Windows_x64.exe" --out shot.png
+node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.1_Windows_x64.exe" --out shot.png
 node scripts/compare-to-fusion.cjs      # geometry against the Fusion fixtures, with numbers
 node scripts/slice-check.cjs <file.3mf> # Bambu Studio CLI slice (BAMBU_STUDIO overrides the EXE path)
 ```
@@ -63,7 +63,7 @@ inspect-arguments fuse is ever turned off, the smoke needs another way in.
 - **Bambu Studio CLI slice of the app's 3MF:** exit 0, 165 layers, 33 min 45 s, 10.04 g PLA (3.31 m), profiles X1
   Carbon 0.4 / 0.20mm Standard @BBL X1C / Bambu PLA Basic @BBL X1C / Textured PEI Plate, no warnings. The owner's
   existing hand-made print file: 33 min 50 s, 10.04 g.
-- **Tests:** `node --test "tests/*.test.cjs"` 80 pass, 0 fail; layout check OK.
+- **Tests:** `node --test "tests/*.test.cjs"` 81 pass, 0 fail; layout check OK.
 - **Smoke:** pass from source and from the packaged portable EXE (WebGL2, 33 fields, 3MF 72,950 bytes, STL 5,740
   triangles). The asar matched the working tree and manifold-3d is unpacked.
 - Hosted CI, the signed release and the update path are recorded below once they run.
@@ -80,6 +80,11 @@ inspect-arguments fuse is ever turned off, the smoke needs another way in.
   the portable EXE about 5 minutes to a ready window), which looks like on-access scanning. The updater's waits are
   ceilings sized for it: identity check 300 s, helper launch 300 s, helper ready 420 s, old app exit 240 s, new
   version start 600 s. Each step ends as soon as it succeeds.
+- **manifold-3d is imported by file path, not by package name** (`manifoldEntry()` in `app/core/geometry.cjs`).
+  1.0.0's `import('manifold-3d')` from inside `app.asar` failed on the owner's Windows PC ("Cannot find package
+  ...app.asar\node_modules\manifold-3d\index.js": the ESM package lookup could not read the unpacked package
+  through the asar), although the CI smoke on `windows-latest` passed with the same EXE. Keep the direct
+  `app.asar.unpacked` path; a packaged check should still build with the package's `package.json` emptied.
 - Parts with changed sizes have not been test-printed; the defaults are the Fusion v15 design.
 
 ## Documentation and layout exceptions
