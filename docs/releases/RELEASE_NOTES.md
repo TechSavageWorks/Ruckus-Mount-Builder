@@ -1,4 +1,4 @@
-# Ruckus Mount Builder 1.0.2
+# Ruckus Mount Builder 1.0.3
 
-- **Gap between the wings** now goes down to 0.2 mm, and gaps under 0.8 mm no longer show a warning: the printer holds a
-  0.2 mm gap, and a smaller gap folds tighter.
+- **Install and restart** now shows what the installer is checking and for how long, and that you can close the app while it gets ready: the update installs as soon as it closes.
+- Update notes in the app are no longer cut off mid-sentence.

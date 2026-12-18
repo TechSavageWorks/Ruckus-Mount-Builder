@@ -14,6 +14,12 @@ function Write-Json([string]$file, $value) {
 function Log([string]$text) {
   if($null -ne $job) { Add-Content -LiteralPath (Join-Path $job.storage 'install.log') -Value ((Get-Date).ToString('o')+' '+$text) }
 }
+# Each preparation step goes to install.log with its time and to progress-<id>.json, which the app
+# shows in the install dialog (on a busy PC these steps have taken minutes).
+function Step([string]$text) {
+  Log $text
+  if($null -ne $job) { try { Write-Json (Join-Path $job.storage ('progress-'+$job.id+'.json')) @{id=$job.id;step=$text;helperPid=$PID} } catch {} }
+}
 function HashOK([string]$file,[string]$hash) {
   if(-not (Test-Path -LiteralPath $file -PathType Leaf)){return $false}
   $stream=[IO.File]::OpenRead($file)
@@ -120,23 +126,27 @@ try {
   if((Volume-Id $job.stage) -ine (Volume-Id $job.target)){throw 'Staging must be on the target volume'}
   if([IO.Path]::GetExtension($job.target) -ine '.exe'){throw 'Target must be an executable'}
   if($job.version -notmatch '^\d+\.\d+\.\d+$' -or $job.sha256 -notmatch '^[a-f0-9]{64}$' -or $job.oldSha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid version or digest'}
+  Step 'Checking the downloaded update'
   if(-not (HashOK $job.payload $job.sha256)){throw 'Downloaded update digest mismatch'}
   Assert-PE $job.payload
   $v=(Get-Item -LiteralPath $job.payload).VersionInfo
   if($v.ProductName -cne 'Ruckus Mount Builder' -or $v.ProductVersion -notmatch ('^'+[regex]::Escape($job.version)+'(?:\.0)?$')){throw 'Wrong update product or version'}
   # A signed installed copy accepts only an update validly signed by the same publisher.
+  Step 'Checking the update''s signature'
   $installedSignature=Get-AuthenticodeSignature -LiteralPath $job.target
   if($installedSignature.Status -eq 'Valid'){
     $payloadSignature=Get-AuthenticodeSignature -LiteralPath $job.payload
     if($payloadSignature.Status -ne 'Valid'){throw 'The update is not validly signed'}
     if($payloadSignature.SignerCertificate.Subject -cne $installedSignature.SignerCertificate.Subject){throw 'The update is signed by a different publisher'}
   }
+  Step 'Checking the installed app'
   if(-not (HashOK $job.target $job.oldSha256)){throw 'Installed executable changed since confirmation'}
   if(Test-Path -LiteralPath $job.stage){throw 'Update staging folder already exists'}
   New-Item -ItemType Directory -Path $job.stage | Out-Null
   $stageCreated=$true
   (Get-Item -LiteralPath $job.stage -Force).Attributes = [IO.FileAttributes]::Directory -bor [IO.FileAttributes]::Hidden
   $next=Join-Path $job.stage 'next.exe'; $previous=Join-Path $job.stage 'previous.exe'
+  Step 'Copying the update next to the app'
   Copy-Item -LiteralPath $job.payload -Destination $next
   if(-not (HashOK $next $job.sha256)){throw 'Target-volume staged digest mismatch'}
   $health=Join-Path $job.storage ('health-'+$job.id+'.txt')

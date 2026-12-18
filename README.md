@@ -173,6 +173,8 @@ The hinge checks below the preview turn red with the measured value when a chang
 
 Open **Help > Check for updates**, or the update section in **Settings** (the sliders button at the top right). If a
 newer release is available, choose **Download**, save your work, then **Install and restart**.
+While the installer gets ready, the dialog shows what it is checking and for how long; on a busy PC this can take a few
+minutes. You can also close the app then: the update installs as soon as it closes and the new version opens.
 
 Checks run at startup, every five minutes while online, and when you come back to the app after at least two minutes.
 **Downloads and restarts always wait for you.** A restart is blocked while an export is being written, and an offline or
