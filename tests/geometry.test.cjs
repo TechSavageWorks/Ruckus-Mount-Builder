@@ -119,7 +119,11 @@ test('parameters: resolve() errors and warnings', () => {
   assert.ok(errs({ screw1_x: 4 }).length > 0); // holes through the ends / into the pegs
   assert.ok(errs({ screw1_x: 40 }).includes('mount_length')); // inner holes overlap
   assert.deepEqual(errs({ bar_height: 13 }), ['bar_height']);
-  assert.deepEqual(warns({ hinge_gap: 0.5 }), ['hinge_gap']); // under Fusion's 0.8 mm
+  // The printer holds a 0.2 mm gap (owner, 2026-12-18): no warning down to 0.2, refused below it.
+  assert.deepEqual(warns({ hinge_gap: 0.2 }), []);
+  assert.deepEqual(warns({ hinge_gap: 0.5 }), []);
+  assert.deepEqual(errs({ hinge_gap: 0.2 }), []);
+  assert.deepEqual(errs({ hinge_gap: 0.15 }), ['hinge_gap']);
   assert.deepEqual(warns({ hinge_t: 0.3 }), ['hinge_t']); // groove web 0.15 < HINGE_MIN 0.2
   assert.deepEqual(warns({ cb_floor: 0.5 }), ['cb_floor', 'hinge_notch_d']); // thin floor, roof near the pocket
   // Derived values in the input are ignored.

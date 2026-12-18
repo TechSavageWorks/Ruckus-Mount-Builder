@@ -5,7 +5,8 @@ open. Update it after every meaningful change.
 
 ## Current state
 
-- **Version:** 1.0.1. 1.0.0 (the first release) could not build the part on the owner's PC; 1.0.1 fixes it.
+- **Version:** 1.0.2: the wing gap goes down to 0.2 mm without a warning (owner: the printer holds 0.2 mm).
+  1.0.0 (the first release) could not build the part on the owner's PC; 1.0.1 fixes it.
   Repository `TechSavageWorks/Ruckus-Mount-Builder` (public, no license chosen), default branch `main`. Releases and the update feed are on the same repository.
 - **Scope approved by the owner (2026-12-18):** a public repository in TechSavageWorks; signed releases published by
   the release workflow (push, PR, merge on green checks, signed release); fold-open mount only; every Fusion user
@@ -40,7 +41,7 @@ node node_modules/electron/install.js   # only if node_modules/electron/dist/ele
 npm run check                           # layout check and node --test "tests/*.test.cjs"
 npm start
 npm run build:windows                   # unsigned portable EXE in dist/ (about 14 minutes on the owner's PC)
-node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.1_Windows_x64.exe" --out shot.png
+node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.2_Windows_x64.exe" --out shot.png
 node scripts/compare-to-fusion.cjs      # geometry against the Fusion fixtures, with numbers
 node scripts/slice-check.cjs <file.3mf> # Bambu Studio CLI slice (BAMBU_STUDIO overrides the EXE path)
 ```

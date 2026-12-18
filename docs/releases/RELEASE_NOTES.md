@@ -1,4 +1,4 @@
-# Ruckus Mount Builder 1.0.1
+# Ruckus Mount Builder 1.0.2
 
-- Fixes "The part cannot be built with these sizes" on start-up with "Cannot find package ... manifold-3d": the
-  packaged app now loads its 3D engine straight from its own unpacked files, so the part builds and exports again.
+- **Gap between the wings** now goes down to 0.2 mm, and gaps under 0.8 mm no longer show a warning: the printer holds a
+  0.2 mm gap, and a smaller gap folds tighter.
