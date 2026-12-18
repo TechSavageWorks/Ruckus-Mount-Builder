@@ -374,14 +374,15 @@ function controller(overrides = {}) {
   const prefs = { automatic: true, postponedVersion: '' };
   const settings = { get: () => ({ updates: { ...prefs } }), setPrivate: p => Object.assign(prefs, p.updates) };
   const c = createUpdateController({
-    version: '1.0.0', storage: () => os.tmpdir(), settings, notify: s => sent.push(s),
+    version: '1.0.0', storage: overrides.storage || (() => os.tmpdir()), settings, notify: s => sent.push(s),
     checkerFactory: options => (checker = new UpdateCheck({ ...options, fetcher: overrides.fetcher || (async url => url.endsWith('/latest') ? { data: release() } : { data: manifest }) })),
     download: overrides.download || (async (a, _dir, progress) => { progress(50, a.size / 2, a.size); progress(100, a.size, a.size); return 'C:\\updates\\update.exe'; }),
     verifyIdentity: overrides.verifyIdentity || (async () => {}),
     operationBusy: overrides.operationBusy || (async () => false),
     canInstall: overrides.canInstall || (() => false),
-    launchHelper: async () => { throw Error('not in tests'); }, hashFile: async () => 'x', stagePath: () => 'x', isRunning: () => false,
-    helperScript: 'x', scheduled: () => true,
+    launchHelper: overrides.launchHelper || (async () => { throw Error('not in tests'); }), hashFile: async () => 'x', stagePath: () => 'x',
+    isRunning: overrides.isRunning || (() => false), portablePath: overrides.portablePath || (() => ''), quit: overrides.quit || (() => {}),
+    helperScript: overrides.helperScript || 'x', scheduled: () => true,
   });
   return { c, sent, prefs, get checker() { return checker; } };
 }
@@ -446,4 +447,68 @@ test('controller: "Not now" postpones only that version; a manual check shows it
   c.setAutomatic(false);
   assert.equal(c.status().automatic, false);
   assert.equal(c.status().nextCheckAt, 0);
+});
+
+test('install preparation reports each helper step from its progress file', async () => {
+  const { waitForHelper } = require('../app/update-controller.cjs');
+  const folder = tmp('rmb-progress-'), id = 'c'.repeat(24), child = { pid: 4242 };
+  const ready = path.join(folder, 'ready-' + id + '.json'), progressFile = path.join(folder, 'progress-' + id + '.json');
+  const steps = [];
+  try {
+    const waiting = waitForHelper(ready, id, child, path.join(folder, 'result-' + id + '.json'), path.join(folder, 'helper.log'),
+      { isRunning: () => true, timeout: 5000, progressFile, onStep: text => steps.push(text) });
+    fs.writeFileSync(progressFile, JSON.stringify({ id, step: "Checking the update's signature", helperPid: 4242 }));
+    await new Promise(r => setTimeout(r, 450));
+    fs.writeFileSync(progressFile, JSON.stringify({ id: 'd'.repeat(24), step: 'Another job' })); // ignored
+    await new Promise(r => setTimeout(r, 450));
+    fs.writeFileSync(progressFile, JSON.stringify({ id, step: 'Copying the update next to the app', helperPid: 4242 }));
+    await new Promise(r => setTimeout(r, 450));
+    fs.writeFileSync(ready, JSON.stringify({ id, helperPid: 4242 }));
+    await waiting;
+    assert.deepEqual(steps, ["Checking the update's signature", 'Copying the update next to the app']);
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('release-note bullets that wrap onto indented lines reach the update manifest whole', () => {
+  const { summaryNotes } = require('../scripts/generate-update-manifest.cjs');
+  const text = '# Ruckus Mount Builder 1.2.3\n\n- **Gap** now goes down to 0.2 mm: the printer holds a\n  0.2 mm gap.\n- Second\n\nMore text.\n';
+  assert.deepEqual(summaryNotes(text), { notes: ['**Gap** now goes down to 0.2 mm: the printer holds a 0.2 mm gap.', 'Second'], more: false });
+  const long = summaryNotes('# X\n\n- ' + 'word '.repeat(60) + '\n');
+  assert.ok(long.notes[0].endsWith('...') && long.notes[0].length <= 180 && long.more);
+  assert.equal(summaryNotes('# X\n\n- a\n- b\n- c\n- d\n').more, true);
+});
+
+test('controller: install shows each preparation step, then closes for the installer', async () => {
+  const folder = tmp('rmb-install-steps-');
+  const target = path.join(folder, 'Ruckus Mount Builder.exe'); fs.writeFileSync(target, 'old');
+  const script = path.join(folder, 'helper.ps1'); fs.writeFileSync(script, '# helper');
+  const storage = path.join(folder, 'updates');
+  let quit = 0;
+  const { c, sent } = controller({
+    canInstall: () => true, storage: () => storage, portablePath: () => target, helperScript: script, isRunning: () => true,
+    quit: () => { quit++; },
+    launchHelper: async (helper, jobFile) => {
+      const id = path.basename(jobFile).slice(8, -5);
+      setTimeout(() => fs.writeFileSync(path.join(storage, 'progress-' + id + '.json'), JSON.stringify({ id, step: 'Checking the downloaded update' })), 50);
+      setTimeout(() => fs.writeFileSync(path.join(storage, 'ready-' + id + '.json'), JSON.stringify({ id, helperPid: 77 })), 600);
+      return { pid: 77, helperLog: path.join(storage, 'helper.log') };
+    },
+  });
+  try {
+    await c.check(true); await c.download();
+    const r = await c.install();
+    assert.equal(r.ok, true); assert.equal(quit, 1);
+    const steps = sent.map(s => s.installStep).filter(Boolean);
+    assert.deepEqual([...new Set(steps.map(s => s.text))],
+      ['Starting the Windows installer', 'Windows installer started', 'Checking the downloaded update', 'Closing to install']);
+    assert.equal(steps[0].helper, false); assert.equal(steps.at(-1).helper, true);
+    assert.ok(steps.every(s => s.since > 0));
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('the install helper parses in Windows PowerShell', { skip: process.platform !== 'win32' && 'Windows only' }, () => {
+  const { execFileSync } = require('node:child_process');
+  const file = path.join(__dirname, '../app/update-install.ps1');
+  const code = "$e=$null;[void][Management.Automation.Language.Parser]::ParseFile($env:RMB_PS1,[ref]$null,[ref]$e);if($e){$e|ForEach-Object{$_.ToString()};exit 1}";
+  execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', code], { env: { ...process.env, RMB_PS1: file }, encoding: 'utf8' });
 });

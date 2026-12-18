@@ -6,7 +6,7 @@
   const PRODUCT = F.PRODUCT;
   let bridge = null, status = null, dismissedKey = '', openSettings = () => {}, toastError = () => {};
   const cards = new Set(); // live Settings cards to refresh
-  let review = null; // open install review { error, button }
+  let review = null; // open install review { pending, progress }
 
   function versions(s) {
     return h('span', { class: 'update-versions', 'aria-label': 'Version ' + s.current + ' to ' + s.version },
@@ -140,9 +140,38 @@
     return section;
   }
 
+  // What the installer is doing while the button says "Preparing...", with the time spent on it. On a
+  // busy PC these steps have taken minutes, and with no sign of life the dialog looked stuck.
+  function installProgress() {
+    const stepText = h('span', {});
+    const time = h('strong', {});
+    const hint = h('small', { class: 'update-transfer-note' }, icon('check'),
+      'This can take a few minutes on a busy PC. You can also close ' + PRODUCT + ' now: the update installs as soon as it closes.');
+    const el = h('div', { class: 'update-transfer verifying', role: 'status', 'aria-live': 'polite', hidden: '' },
+      h('div', { class: 'update-transfer-label' }, stepText, time), hint);
+    let step = null, started = 0, timer = 0;
+    const clock = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+    function tick() {
+      if (!step) return;
+      time.textContent = clock(Date.now() - started);
+      hint.hidden = !(step.helper && Date.now() - started > 20000);
+    }
+    return {
+      el,
+      update(next) {
+        if (!next || !next.text) { step = null; el.hidden = true; clearInterval(timer); timer = 0; return; }
+        if (!step) started = Date.now();
+        step = next; stepText.textContent = next.text + '...'; el.hidden = false; tick();
+        if (!timer) timer = setInterval(tick, 1000);
+      },
+      stop() { clearInterval(timer); timer = 0; },
+    };
+  }
+
   function reviewInstall() {
     const s = status;
     if (!s || !s.ready) return;
+    const progress = installProgress();
     const error = h('p', { class: 'inline-error', role: 'alert' });
     const body = h('div', {},
       whatsNew(s, true) || h('div', { class: 'whatsnew' }, h('div', { class: 'whatsnew-head' }, h('strong', {}, 'Ready to install'), versions(s))),
@@ -151,7 +180,7 @@
         h('li', {}, icon('check'), 'Your sizes, presets, theme and export folder are kept.'),
         h('li', {}, icon('check'), 'The previous version is kept and restored automatically if the new one does not start.')),
       h('p', { class: 'review-note' }, 'Finish any export first. The install waits until nothing is being saved.'),
-      error);
+      progress.el, error);
     const pending = D.open({
       title: 'Install ' + PRODUCT + ' ' + s.version + '?', subtitle: 'Review the update before restarting', size: 'md', body,
       labelledIcon: icon('download'),
@@ -169,13 +198,14 @@
           } },
       ],
     });
-    review = pending;
-    pending.then(() => { review = null; });
+    review = { pending, progress };
+    pending.then(() => { progress.stop(); review = null; });
   }
 
   function apply(next) {
     if (!next) return;
     status = next;
+    if (review) review.progress.update(next.installStep);
     renderNotice();
     for (const refresh of cards) refresh();
   }

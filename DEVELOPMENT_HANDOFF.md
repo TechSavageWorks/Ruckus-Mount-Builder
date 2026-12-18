@@ -5,7 +5,8 @@ open. Update it after every meaningful change.
 
 ## Current state
 
-- **Version:** 1.0.2: the wing gap goes down to 0.2 mm without a warning (owner: the printer holds 0.2 mm).
+- **Version:** 1.0.3: the install dialog shows the installer's progress, and update notes keep wrapped lines.
+  1.0.2: the wing gap goes down to 0.2 mm without a warning (owner: the printer holds 0.2 mm).
   1.0.0 (the first release) could not build the part on the owner's PC; 1.0.1 fixes it.
   Repository `TechSavageWorks/Ruckus-Mount-Builder` (public, no license chosen), default branch `main`. Releases and the update feed are on the same repository.
 - **Scope approved by the owner (2026-12-18):** a public repository in TechSavageWorks; signed releases published by
@@ -41,7 +42,7 @@ node node_modules/electron/install.js   # only if node_modules/electron/dist/ele
 npm run check                           # layout check and node --test "tests/*.test.cjs"
 npm start
 npm run build:windows                   # unsigned portable EXE in dist/ (about 14 minutes on the owner's PC)
-node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.2_Windows_x64.exe" --out shot.png
+node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.3_Windows_x64.exe" --out shot.png
 node scripts/compare-to-fusion.cjs      # geometry against the Fusion fixtures, with numbers
 node scripts/slice-check.cjs <file.3mf> # Bambu Studio CLI slice (BAMBU_STUDIO overrides the EXE path)
 ```
@@ -64,7 +65,7 @@ inspect-arguments fuse is ever turned off, the smoke needs another way in.
 - **Bambu Studio CLI slice of the app's 3MF:** exit 0, 165 layers, 33 min 45 s, 10.04 g PLA (3.31 m), profiles X1
   Carbon 0.4 / 0.20mm Standard @BBL X1C / Bambu PLA Basic @BBL X1C / Textured PEI Plate, no warnings. The owner's
   existing hand-made print file: 33 min 50 s, 10.04 g.
-- **Tests:** `node --test "tests/*.test.cjs"` 81 pass, 0 fail; layout check OK.
+- **Tests:** `node --test "tests/*.test.cjs"` 84 pass, 0 fail, 1 skipped off Windows (the PowerShell parse check); layout check OK.
 - **Smoke:** pass from source and from the packaged portable EXE (WebGL2, 33 fields, 3MF 72,950 bytes, STL 5,740
   triangles). The asar matched the working tree and manifold-3d is unpacked.
 - Hosted CI, the signed release and the update path are recorded below once they run.
@@ -74,9 +75,15 @@ inspect-arguments fuse is ever turned off, the smoke needs another way in.
 - **Bambu Studio drops `Metadata/ruckus_mount_builder.json`** (the sizes used) when you re-save the project. The
   part and settings are unaffected.
 - The ICO holds PNG entries only (as Frame Builder's).
-- The full update install (download, helper, swap, health check, rollback) has not run against a real release yet:
-  1.0.0 has nothing to update from. The PowerShell paths are covered by tests with stubs. The first real check is the
-  1.0.0 to next-version update.
+- **First real update (1.0.0 to 1.0.2, owner's PC, 2026-12-18):** the install dialog sat on "Preparing..." and the
+  app did not close itself; the owner closed it, and the helper then installed 1.0.2. The cause was not confirmed (no
+  logs from that PC); the likeliest reading is that the helper's checks before "ready" (two SHA-256 passes over
+  100 MB, two Authenticode checks, a 100 MB copy) were still running under on-access scanning when the owner closed
+  the app. Since 1.0.3 the helper logs each step with its time in `updates\install.log` and writes
+  `progress-<id>.json`, and the dialog shows the step, the elapsed time and that closing the app is fine. If it
+  happens again, read `install.log` and `logs\app.log` ("Install: ..." lines) to see which step was slow.
+- 1.0.1 and 1.0.2 shipped update notes cut at the end of each bullet's first line: the manifest script read only
+  `- ` lines. `summaryNotes()` in `scripts/generate-update-manifest.cjs` now joins indented continuation lines.
 - **Slow process start on the owner's PC:** new processes started very slowly during development (PowerShell 182 s,
   the portable EXE about 5 minutes to a ready window), which looks like on-access scanning. The updater's waits are
   ceilings sized for it: identity check 300 s, helper launch 300 s, helper ready 420 s, old app exit 240 s, new

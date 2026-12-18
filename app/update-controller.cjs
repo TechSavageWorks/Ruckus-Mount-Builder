@@ -18,9 +18,16 @@ function friendlyCheckError(message) {
   return 'The update check did not finish (' + text.replace(/^Update check unavailable:\s*/, '') + '). It is not known whether a newer version exists.';
 }
 
-async function waitForHelper(readyFile, id, child, resultFile, helperLog, { isRunning, timeout = 45000 }) {
+async function waitForHelper(readyFile, id, child, resultFile, helperLog, { isRunning, timeout = 45000, progressFile = '', onStep = () => {} }) {
   const until = Date.now() + timeout;
+  let lastStep = '';
   while (Date.now() < until) {
+    if (progressFile && fs.existsSync(progressFile)) {
+      try {
+        const p = JSON.parse(fs.readFileSync(progressFile, 'utf8'));
+        if (p.id === id && typeof p.step === 'string' && p.step !== lastStep) { lastStep = p.step; onStep(p.step.slice(0, 120)); }
+      } catch { /* written again on the next step */ }
+    }
     if (fs.existsSync(resultFile)) {
       const result = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
       if (result.id === id && result.state !== 'success') throw Error(result.message);
@@ -49,6 +56,7 @@ function createUpdateController({
   let info = null, verified = null, installedVersion = '';
   let progress = { bytes: 0, size: 0, percent: 0 };
   let machine = 'idle'; // idle | downloading | downloaded | installing
+  let step = { text: '', since: 0, helper: false }; // install preparation, shown in the install dialog
   let downloadPromise = null, installPromise = null, lastProgressEmit = 0;
   const prefs = () => (settings ? settings.get().updates : { automatic: true, postponedVersion: '' });
 
@@ -71,6 +79,7 @@ function createUpdateController({
       lastCheckedAt: checker.cached?.checkedAt || 0,
       lastAttemptAt: checker.lastAt || 0,
       nextCheckAt: automatic && scheduled() ? Math.max((checker.lastAt || clock()) + INTERVAL_MS, nextAllowed) : 0,
+      installStep: machine === 'installing' ? { ...step } : null,
       releases: RELEASES,
     };
   }
@@ -154,14 +163,16 @@ function createUpdateController({
       let job;
       const fail = (text, keepReady = true) => {
         machine = verified && keepReady ? 'downloaded' : 'idle';
-        phase = 'error'; errorKind = 'install'; message = text; emit();
+        phase = 'error'; errorKind = 'install'; message = text; step = { text: '', since: 0, helper: false }; emit();
         return { ok: false, message: text };
       };
       try {
         if (!verified || machine !== 'downloaded') return { ok: false, message: 'Download and verify the update first.' };
         if (await operationBusy()) return fail('An export is still running. Wait for it to finish, then install.');
         if (!canInstall()) return fail('Updates install only in the packaged Windows app. Download the new version from the release page instead.');
-        machine = 'installing'; phase = 'installing'; message = ''; emit();
+        machine = 'installing'; phase = 'installing'; message = '';
+        const setStep = (text, helper) => { step = { text, since: clock(), helper: !!helper }; log('Install: ' + text); emit(); };
+        setStep('Starting the Windows installer', false);
         const target = path.resolve(portablePath());
         const folder = storage(); fs.mkdirSync(folder, { recursive: true });
         const id = crypto.randomBytes(12).toString('hex');
@@ -176,7 +187,10 @@ function createUpdateController({
         fs.writeFileSync(jobFile, JSON.stringify(job), { mode: 0o600, flag: 'wx' });
         fs.writeFileSync(helper, fs.readFileSync(helperScript), { mode: 0o600, flag: 'wx' });
         const child = await launchHelper(helper, jobFile, folder);
-        await waitForHelper(path.join(folder, 'ready-' + id + '.json'), id, child, path.join(folder, 'result-' + id + '.json'), child.helperLog, { isRunning, timeout: helperTimeout });
+        setStep('Windows installer started', true);
+        await waitForHelper(path.join(folder, 'ready-' + id + '.json'), id, child, path.join(folder, 'result-' + id + '.json'), child.helperLog,
+          { isRunning, timeout: helperTimeout, progressFile: path.join(folder, 'progress-' + id + '.json'), onStep: text => setStep(text, true) });
+        setStep('Closing to install', true);
         if (await operationBusy()) throw Error('An export started while the installer was getting ready. Finish it, then install again.');
         log('Installing ' + verified.version + '; closing for the installer');
         quit();
