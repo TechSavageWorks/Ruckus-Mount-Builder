@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { GROUPS, PARAMS, defaults, resolve } = require('../app/core/params.cjs');
-const { buildMount } = require('../app/core/geometry.cjs');
+const { buildMount, manifoldEntry } = require('../app/core/geometry.cjs');
 const { hingeChecks, openedReach, HINGE_MIN } = require('../app/core/checks.cjs');
 const { readStl, meshTopology, bboxOf, vertexToSurface } = require('../scripts/compare-to-fusion.cjs');
 
@@ -231,4 +231,18 @@ test('sweep: every parameter at its min and max either is rejected or builds one
   t.diagnostic(`${built} built as one closed solid (up to ${maxTris} triangles), ${rejected} rejected by resolve(): `
     + rejectedCases.join(', '));
   assert.equal(built + rejected, PARAMS.filter((q) => !q.derived).length * 2);
+});
+
+test('manifold-3d loads from app.asar.unpacked in the packaged app', () => {
+  // The app's own node_modules, mapped out of the asar archive, with no package lookup.
+  const dir = path.join(path.sep, 'opt', 'x', 'resources', 'app.asar', 'app', 'core');
+  const direct = manifoldEntry({ dir, exists: () => true, resolveFile: () => assert.fail('no package lookup') });
+  assert.equal(direct, path.join(path.sep, 'opt', 'x', 'resources', 'app.asar.unpacked', 'node_modules', 'manifold-3d', 'manifold.js'));
+  // Windows paths through the require.resolve fallback.
+  const win = manifoldEntry({ dir, exists: () => false,
+    resolveFile: () => 'C:\\Users\\someone\\AppData\\Local\\Temp\\x\\resources\\app.asar\\node_modules\\manifold-3d\\manifold.js' });
+  assert.equal(win, 'C:\\Users\\someone\\AppData\\Local\\Temp\\x\\resources\\app.asar.unpacked\\node_modules\\manifold-3d\\manifold.js');
+  // From source: the real file, unchanged.
+  const fromSource = manifoldEntry();
+  assert.ok(fs.existsSync(fromSource) && !fromSource.includes('app.asar'), fromSource);
 });

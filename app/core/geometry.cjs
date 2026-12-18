@@ -21,6 +21,9 @@
  * true solid's.
  */
 
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { resolve } = require('./params.cjs');
 
 // Chord sag that sets how many chords each arc gets (mm). With the area-keeping offset below, the
@@ -463,11 +466,28 @@ function checkLayout(v) {
 
 // ---- manifold-3d ------------------------------------------------------------------------------
 
+// Where manifold-3d's ES module really is on disk. The packaged app keeps the package outside the
+// asar archive (build.asarUnpack), and Node's package lookup cannot always follow Electron's asar
+// redirect: on a Windows PC `import('manifold-3d')` failed with "Cannot find package
+// ...app.asar\node_modules\manifold-3d\index.js". So take the file from the app's own node_modules
+// (app/core/../../node_modules), point it at app.asar.unpacked and import that plain file by URL.
+// No package.json is read on the way; require.resolve is only a fallback for unusual layouts.
+const unpackedPath = (file) => file.replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2');
+function manifoldEntry({
+  dir = __dirname,
+  exists = fs.existsSync,
+  resolveFile = (id) => require.resolve(id),
+} = {}) {
+  const direct = unpackedPath(path.join(dir, '..', '..', 'node_modules', 'manifold-3d', 'manifold.js'));
+  if (exists(direct)) return direct;
+  return unpackedPath(resolveFile('manifold-3d/manifold.js'));
+}
+
 let wasmPromise = null;
 function loadManifold() {
   if (!wasmPromise) {
     wasmPromise = (async () => {
-      const Module = (await import('manifold-3d')).default;
+      const Module = (await import(pathToFileURL(manifoldEntry()).href)).default;
       const wasm = await Module();
       wasm.setup();
       return wasm;
@@ -598,5 +618,5 @@ async function buildMount(values) {
 module.exports = {
   buildMount,
   // Lower-level pieces, for checks, tests and scripts.
-  layout, outline, teardrop, pegProfile, circle, checkLayout, loadManifold, CHORD_TOL,
+  layout, outline, teardrop, pegProfile, circle, checkLayout, loadManifold, manifoldEntry, CHORD_TOL,
 };
