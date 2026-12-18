@@ -1,0 +1,68 @@
+name: CI
+
+# Every pull request and every push to main: the layout check and the full test suite on Linux
+# (geometry, 3MF/STL export, app handlers and updater), then on GitHub-hosted Windows the tests
+# again, an unsigned portable build and a real launch of the packaged app.
+# Windows jobs stay on GitHub-hosted windows-latest: Electron needs an interactive desktop to show
+# a window, and its zip extractor needs the Visual C++ runtime (see AGENTS.md).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/check-layout.cjs
+      - run: node --test "tests/*.test.cjs"
+
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test "tests/*.test.cjs"
+      - name: Build the unsigned portable app
+        run: npx electron-builder --win portable --x64 --publish never
+      - name: Launch the packaged app and wait for its window
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_${v}_Windows_x64.exe" --out "$env:RUNNER_TEMP/smoke.png"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-build
+          path: |
+            dist/Ruckus_Mount_Builder_*_Windows_x64.exe
+            ${{ runner.temp }}/smoke.png
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Ruckus Mount Builder</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="format.js" defer></script>
+  <script src="icons.js" defer></script>
+  <script src="dialogs.js" defer></script>
+  <script src="viewer.js" defer></script>
+  <script src="updates.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="appbar">
+    <button id="drawerToggle" class="btn drawer-toggle" type="button" aria-expanded="false" aria-controls="panel"><span data-icon="panel"></span><span class="btn-label">Sizes</span></button>
+    <img class="app-logo" src="../../assets/icon.png" alt="" width="30" height="30">
+    <div class="app-title"><h1>Ruckus Mount Builder</h1><span id="appVersion" class="version-tag"></span></div>
+    <div class="appbar-spacer"></div>
+    <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch to the dark theme" title="Switch to the dark theme"><span data-icon="moon"></span></button>
+    <button id="settingsButton" class="icon-btn" type="button" aria-label="Settings" title="Settings"><span data-icon="sliders"></span></button>
+    <div class="menu-wrap">
+      <button id="helpButton" class="btn ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span data-icon="help"></span><span class="btn-label">Help</span><span data-icon="chevronDown"></span></button>
+      <div id="helpMenu" class="menu" role="menu" aria-label="Help" tabindex="-1" hidden>
+        <button class="menu-item" type="button" role="menuitem" data-action="tips"><span data-icon="book"></span>Assembly &amp; print tips</button>
+        <button class="menu-item" type="button" role="menuitem" data-action="keys"><span data-icon="keyboard"></span>Keyboard shortcuts</button>
+        <button class="menu-item" type="button" role="menuitem" data-action="check-updates"><span data-icon="refresh"></span>Check for updates</button>
+        <div class="menu-sep" role="separator"></div>
+        <button class="menu-item" type="button" role="menuitem" data-action="about"><span data-icon="info"></span>About Ruckus Mount Builder</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside id="panel" class="panel" aria-label="Mount sizes">
+      <div class="panel-scroll" id="panelScroll">
+        <div id="issueSummary" class="issue-summary" hidden></div>
+        <div id="groups"></div>
+      </div>
+      <div class="panel-foot">
+        <button id="resetAll" class="btn" type="button"><span data-icon="reset"></span><span class="btn-label">Reset all to defaults</span></button>
+        <div class="menu-wrap">
+          <button id="presetsButton" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="presetsMenu"><span data-icon="layers"></span><span class="btn-label">Presets</span><span data-icon="chevronDown"></span></button>
+          <div id="presetsMenu" class="menu menu-up" role="menu" aria-label="Presets" tabindex="-1" hidden></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <section id="viewer" class="viewer" aria-label="3D preview">
+        <canvas id="view" tabindex="0" role="img" aria-label="3D preview of the mount. Drag to rotate, right-drag or Shift-drag to pan, scroll to zoom. Keys: arrows pan, plus and minus zoom, F or 0 fits the part, R rotates, P pans, O switches between orthographic and perspective."></canvas>
+        <div class="viewer-toolbar" role="toolbar" aria-label="View controls">
+          <div class="segmented" role="group" aria-label="Mouse drag">
+            <button id="modeRotate" type="button" aria-pressed="true" title="Drag rotates (R)"><span data-icon="rotate"></span>Rotate</button>
+            <button id="modePan" type="button" aria-pressed="false" title="Drag pans (P)"><span data-icon="move"></span>Pan</button>
+          </div>
+          <div class="segmented" role="group" aria-label="Projection">
+            <button id="projOrtho" type="button" aria-pressed="true" title="Orthographic (O)">Ortho</button>
+            <button id="projPersp" type="button" aria-pressed="false" title="Perspective (O)">Perspective</button>
+          </div>
+          <div class="segmented" role="group" aria-label="View direction">
+            <button type="button" data-view="iso" aria-pressed="false" title="3D view (Home)">3D</button>
+            <button type="button" data-view="front" aria-pressed="false" title="Look at the peg side">Front</button>
+            <button type="button" data-view="top" aria-pressed="false" title="Look down at the bed">Top</button>
+            <button type="button" data-view="end" aria-pressed="false" title="Look at one end">End</button>
+          </div>
+          <button id="fitView" class="tool-btn" type="button" title="Fit the part in view (F)"><span data-icon="fit"></span>Fit</button>
+          <button id="keysButton" class="tool-btn" type="button" aria-expanded="false" aria-controls="keysPop" title="Mouse and keyboard controls"><span data-icon="keyboard"></span>Controls</button>
+        </div>
+        <div id="keysPop" class="tip-pop keys-pop" hidden>
+          <table class="keys-table"><tbody>
+            <tr><td>Drag</td><td>Rotate (or pan in Pan mode)</td></tr>
+            <tr><td>Right-drag, Shift-drag</td><td>Pan</td></tr>
+            <tr><td>Scroll wheel</td><td>Zoom at the pointer</td></tr>
+            <tr><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></td><td>Pan</td></tr>
+            <tr><td><kbd>+</kbd> <kbd>-</kbd></td><td>Zoom in, out</td></tr>
+            <tr><td><kbd>F</kbd> or <kbd>0</kbd></td><td>Fit the part</td></tr>
+            <tr><td><kbd>R</kbd> / <kbd>P</kbd></td><td>Drag rotates / pans</td></tr>
+            <tr><td><kbd>O</kbd></td><td>Orthographic or perspective</td></tr>
+            <tr><td><kbd>Home</kbd></td><td>3D view</td></tr>
+          </tbody></table>
+        </div>
+        <div class="dims-card" aria-label="Part size">
+          <h2>Part size</h2>
+          <div class="dims-row"><span class="axis-x"><b>X</b> length</span><span id="dimX">-</span></div>
+          <div class="dims-row"><span class="axis-y"><b>Y</b> depth</span><span id="dimY">-</span></div>
+          <div class="dims-row"><span class="axis-z"><b>Z</b> height</span><span id="dimZ">-</span></div>
+        </div>
+        <canvas id="axisGizmo" class="axis-gizmo" aria-hidden="true"></canvas>
+        <div id="viewerNote" class="viewer-note" role="status" hidden></div>
+        <div id="viewerEmpty" class="viewer-empty" hidden></div>
+      </section>
+      <section class="checks-strip" aria-labelledby="checksTitle">
+        <div class="strip-head">
+          <h2 id="checksTitle" class="strip-title">Hinge checks</h2>
+          <div id="reach" class="reach"></div>
+        </div>
+        <ul id="hingeChecks" class="chips"></ul>
+      </section>
+    </main>
+  </div>
+
+  <footer class="actionbar">
+    <div class="statusbar">
+      <span class="stat">Size <b id="stSize">-</b></span>
+      <span class="stat">Volume <b id="stVolume">-</b></span>
+      <span class="stat">Triangles <b id="stTris">-</b></span>
+      <span id="stState" class="state-pill" role="status" aria-live="polite" data-state="building"><span data-icon="spinner"></span><span class="state-text">Starting...</span></span>
+    </div>
+    <div class="actions">
+      <button id="exportStl" class="btn large" type="button" disabled><span data-icon="download"></span><span class="btn-label">Export STL</span></button>
+      <button id="export3mf" class="btn primary large" type="button" disabled><span data-icon="printer"></span><span class="btn-label">Export 3MF for Bambu Studio</span></button>
+    </div>
+  </footer>
+
+  <div id="toastRegion" class="toast-region"></div>
+  <aside id="updateNotice" class="update-notice update-card" aria-label="App update" hidden></aside>
+  <div id="tipPop" class="tip-pop" role="tooltip" hidden></div>
+</body>
+</html>

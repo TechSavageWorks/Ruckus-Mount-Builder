@@ -1,0 +1,6 @@
+* text=auto
+*.stl binary
+*.3mf binary
+*.png binary
+*.ico binary
+*.wasm binary
