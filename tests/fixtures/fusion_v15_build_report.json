@@ -1,0 +1,548 @@
+{
+ "health": [],
+ "bodies": {
+  "body_count": 3,
+  "opened_reach_mm": {
+   "wing_a": 30.0,
+   "wing_b": 30.0
+  },
+  "hinge_mm": {
+   "band_below_wall_face": 0.5,
+   "air_over_band": 0.3,
+   "groove_web": 0.3,
+   "roof_to_pan_head_pocket": 0.354,
+   "roof_below_screw_holes": 1.6,
+   "problems": []
+  },
+  "vertical": {
+   "props": {
+    "volume_mm3": 3835.156010838028,
+    "area_mm2": 3371.0706739622465,
+    "center_of_mass": [
+     46.70762771088603,
+     2.3851243620657576,
+     5.664943461728612
+    ],
+    "bbox_min": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "bbox_max": [
+     93.0,
+     9.8,
+     13.0
+    ],
+    "faces": 46,
+    "lumps": 1
+   },
+   "misplaced": []
+  },
+  "horizontal": {
+   "props": {
+    "volume_mm3": 4388.311354483081,
+    "area_mm2": 3930.778277151617,
+    "center_of_mass": [
+     46.68145582642118,
+     2.3365786729302473,
+     7.727284285087651
+    ],
+    "bbox_min": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "bbox_max": [
+     93.0,
+     9.8,
+     33.05
+    ],
+    "faces": 62,
+    "lumps": 1
+   },
+   "misplaced": []
+  },
+  "fold-open": {
+   "props": {
+    "volume_mm3": 8214.806660383323,
+    "area_mm2": 7688.194955382571,
+    "center_of_mass": [
+     46.5000000001476,
+     -0.14313981131894316,
+     7.484800624031092
+    ],
+    "bbox_min": [
+     0.0,
+     -4.999999999999995,
+     0.0
+    ],
+    "bbox_max": [
+     93.0,
+     9.8,
+     33.05
+    ],
+    "faces": 122,
+    "lumps": 1
+   },
+   "misplaced": []
+  },
+  "bbox_mins": [
+   [
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    -4.999999999999995,
+    0.0
+   ]
+  ],
+  "same_origin": true
+ },
+ "parameters": [
+  {
+   "name": "mount_length",
+   "expression": "93 mm",
+   "value_mm": 93.0
+  },
+  {
+   "name": "peg_spacing",
+   "expression": "84.4 mm",
+   "value_mm": 84.4
+  },
+  {
+   "name": "peg_shaft_dia",
+   "expression": "4.4 mm",
+   "value_mm": 4.4
+  },
+  {
+   "name": "peg_head_dia",
+   "expression": "6.7 mm",
+   "value_mm": 6.7
+  },
+  {
+   "name": "peg_flat",
+   "expression": "0.3 mm",
+   "value_mm": 0.3
+  },
+  {
+   "name": "plate_thick",
+   "expression": "4 mm",
+   "value_mm": 4.0
+  },
+  {
+   "name": "peg_neck_len",
+   "expression": "2.3 mm",
+   "value_mm": 2.3
+  },
+  {
+   "name": "peg_head_len",
+   "expression": "3.5 mm",
+   "value_mm": 3.5000000000000004
+  },
+  {
+   "name": "end_height",
+   "expression": "13 mm",
+   "value_mm": 13.0
+  },
+  {
+   "name": "bar_height",
+   "expression": "7 mm",
+   "value_mm": 7.000000000000001
+  },
+  {
+   "name": "screw_hole_dia",
+   "expression": "4.4 mm",
+   "value_mm": 4.4
+  },
+  {
+   "name": "screw_z",
+   "expression": "5.5 mm",
+   "value_mm": 5.5
+  },
+  {
+   "name": "csk_dia",
+   "expression": "8.8 mm",
+   "value_mm": 8.8
+  },
+  {
+   "name": "cb_dia",
+   "expression": "8.2 mm",
+   "value_mm": 8.2
+  },
+  {
+   "name": "cb_floor",
+   "expression": "0.8 mm",
+   "value_mm": 0.8000000000000002
+  },
+  {
+   "name": "cb_top",
+   "expression": "screw_z + cb_dia / 2 + 0.6 mm",
+   "value_mm": 10.2
+  },
+  {
+   "name": "screw1_x",
+   "expression": "14 mm",
+   "value_mm": 14.000000000000002
+  },
+  {
+   "name": "screw2_x",
+   "expression": "screw1_x + csk_dia / 2 + 1.2 mm + cb_dia / 2",
+   "value_mm": 23.700000000000006
+  },
+  {
+   "name": "end_length",
+   "expression": "screw2_x + csk_dia / 2 + 3 mm",
+   "value_mm": 31.1
+  },
+  {
+   "name": "bar_fillet_r",
+   "expression": "5 mm",
+   "value_mm": 5.0
+  },
+  {
+   "name": "shoulder_r",
+   "expression": "5 mm",
+   "value_mm": 5.0
+  },
+  {
+   "name": "leg_top",
+   "expression": "33.05 mm",
+   "value_mm": 33.05
+  },
+  {
+   "name": "leg_root_w",
+   "expression": "5 mm",
+   "value_mm": 5.0
+  },
+  {
+   "name": "leg_tip_w",
+   "expression": "2.4 mm",
+   "value_mm": 2.4
+  },
+  {
+   "name": "leg_fillet_r",
+   "expression": "1.5 mm",
+   "value_mm": 1.5000000000000002
+  },
+  {
+   "name": "leg_corner_r",
+   "expression": "5 mm",
+   "value_mm": 5.0
+  },
+  {
+   "name": "leg_tip_r",
+   "expression": "0.8 mm",
+   "value_mm": 0.8000000000000002
+  },
+  {
+   "name": "hinge_gap",
+   "expression": "1 mm",
+   "value_mm": 1.0
+  },
+  {
+   "name": "hinge_t",
+   "expression": "0.6 mm",
+   "value_mm": 0.6
+  },
+  {
+   "name": "hinge_notch_d",
+   "expression": "0.8 mm",
+   "value_mm": 0.8000000000000002
+  },
+  {
+   "name": "hinge_notch_h",
+   "expression": "0.9 mm",
+   "value_mm": 0.9000000000000001
+  },
+  {
+   "name": "hinge_relief",
+   "expression": "hinge_t / 2",
+   "value_mm": 0.3
+  },
+  {
+   "name": "leg_top_b",
+   "expression": "leg_top - 2 * ( peg_head_dia / 2 - peg_flat ) - hinge_gap - 2 * hinge_notch_d + 2 * hinge_relief",
+   "value_mm": 24.949999999999992
+  }
+ ],
+ "flex": {
+  "changes": [
+   [
+    "mount_length",
+    "100 mm"
+   ],
+   [
+    "peg_spacing",
+    "90 mm"
+   ],
+   [
+    "end_height",
+    "15 mm"
+   ],
+   [
+    "plate_thick",
+    "5 mm"
+   ],
+   [
+    "screw_hole_dia",
+    "5 mm"
+   ],
+   [
+    "bar_fillet_r",
+    "4 mm"
+   ],
+   [
+    "cb_floor",
+    "1 mm"
+   ],
+   [
+    "shoulder_r",
+    "4.5 mm"
+   ],
+   [
+    "leg_top",
+    "38 mm"
+   ],
+   [
+    "leg_corner_r",
+    "4 mm"
+   ],
+   [
+    "leg_tip_r",
+    "0.6 mm"
+   ],
+   [
+    "hinge_gap",
+    "2.5 mm"
+   ],
+   [
+    "hinge_t",
+    "0.5 mm"
+   ],
+   [
+    "hinge_notch_d",
+    "0.7 mm"
+   ]
+  ],
+  "health": [],
+  "bodies": {
+   "body_count": 3,
+   "opened_reach_mm": {
+    "wing_a": 34.95,
+    "wing_b": 34.95
+   },
+   "hinge_mm": {
+    "band_below_wall_face": 0.45,
+    "air_over_band": 0.4,
+    "groove_web": 0.25,
+    "roof_to_pan_head_pocket": 0.566,
+    "roof_below_screw_holes": 1.4,
+    "problems": []
+   },
+   "vertical": {
+    "props": {
+     "volume_mm3": 5532.104444078984,
+     "area_mm2": 4093.1421664513146,
+     "center_of_mass": [
+      50.18153283490631,
+      2.785869820902047,
+      6.500316271320471
+     ],
+     "bbox_min": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "bbox_max": [
+      100.0,
+      10.8,
+      15.0
+     ],
+     "faces": 46,
+     "lumps": 1
+    },
+    "misplaced": []
+   },
+   "horizontal": {
+    "props": {
+     "volume_mm3": 6329.312321445307,
+     "area_mm2": 4823.157347695467,
+     "center_of_mass": [
+      50.15866788550297,
+      2.7498631172429095,
+      8.879851073531048
+     ],
+     "bbox_min": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "bbox_max": [
+      100.0,
+      10.8,
+      38.0
+     ],
+     "faces": 62,
+     "lumps": 1
+    },
+    "misplaced": []
+   },
+   "fold-open": {
+    "props": {
+     "volume_mm3": 12081.846782495964,
+     "area_mm2": 9707.929438480774,
+     "center_of_mass": [
+      50.00000000013891,
+      -0.9158456723668856,
+      8.478151193790419
+     ],
+     "bbox_min": [
+      0.0,
+      -7.500000000000007,
+      0.0
+     ],
+     "bbox_max": [
+      100.0,
+      10.8,
+      38.0
+     ],
+     "faces": 122,
+     "lumps": 1
+    },
+    "misplaced": []
+   },
+   "bbox_mins": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     -7.500000000000007,
+     0.0
+    ]
+   ],
+   "same_origin": true
+  },
+  "restored_health": [],
+  "restored_bodies": {
+   "body_count": 3,
+   "opened_reach_mm": {
+    "wing_a": 30.0,
+    "wing_b": 30.0
+   },
+   "hinge_mm": {
+    "band_below_wall_face": 0.5,
+    "air_over_band": 0.3,
+    "groove_web": 0.3,
+    "roof_to_pan_head_pocket": 0.354,
+    "roof_below_screw_holes": 1.6,
+    "problems": []
+   },
+   "vertical": {
+    "props": {
+     "volume_mm3": 3835.1560108380277,
+     "area_mm2": 3371.0706739622465,
+     "center_of_mass": [
+      46.70762771088604,
+      2.3851243620657576,
+      5.664943461728614
+     ],
+     "bbox_min": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "bbox_max": [
+      93.0,
+      9.8,
+      13.0
+     ],
+     "faces": 46,
+     "lumps": 1
+    },
+    "misplaced": []
+   },
+   "horizontal": {
+    "props": {
+     "volume_mm3": 4388.311354483081,
+     "area_mm2": 3930.778277151617,
+     "center_of_mass": [
+      46.68145582642117,
+      2.3365786729302473,
+      7.72728428508765
+     ],
+     "bbox_min": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "bbox_max": [
+      93.0,
+      9.8,
+      33.05
+     ],
+     "faces": 62,
+     "lumps": 1
+    },
+    "misplaced": []
+   },
+   "fold-open": {
+    "props": {
+     "volume_mm3": 8214.806660383318,
+     "area_mm2": 7688.194955382571,
+     "center_of_mass": [
+      46.50000000014762,
+      -0.14313981131894,
+      7.484800624031096
+     ],
+     "bbox_min": [
+      0.0,
+      -5.000000000000007,
+      0.0
+     ],
+     "bbox_max": [
+      93.0,
+      9.8,
+      33.05
+     ],
+     "faces": 122,
+     "lumps": 1
+    },
+    "misplaced": []
+   },
+   "bbox_mins": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     -5.000000000000007,
+     0.0
+    ]
+   ],
+   "same_origin": true
+  }
+ },
+ "issues": []
+}

@@ -1,0 +1,212 @@
+name: Release
+
+# Publishes a signed release for every new version that reaches main.
+# A push to main whose package.json version already has a release does nothing, so merges that do
+# not bump the version (docs, layout) never rebuild or republish. Run it by hand (Actions > Release
+# > Run workflow) to retry a failed publication of the current version.
+#
+# Signing: Azure Artifact Signing through OIDC (no stored password). The github-codesign app
+# registration trusts the `release` environment of every TechSavageWorks repository; this job runs
+# in that environment, which only main may use. The update helper script, the app executable inside
+# the package and the portable EXE are all signed, and anything that is not validly signed with a
+# timestamp stops the run before publication. See docs/CODE_SIGNING.md.
+#
+# Tests are not re-run here: main only receives pull requests whose CI passed on the same tree.
+# The signed, packaged app is launched once, because signing and packaging changed those bytes.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Work out the version and whether it is new
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "package.json version must look like 1.2.3, got '$v'" }
+          $notes = Get-Content docs/releases/RELEASE_NOTES.md -TotalCount 1
+          if ($notes -ne "# Ruckus Mount Builder $v") { throw "docs/releases/RELEASE_NOTES.md must start with '# Ruckus Mount Builder $v'" }
+          gh release view "v$v" --repo $env:GITHUB_REPOSITORY *> $null
+          $new = if ($LASTEXITCODE -eq 0) { 'false' } else { 'true' }
+          $global:LASTEXITCODE = 0
+          if ($new -eq 'false') { Write-Host "Release v$v already exists; nothing to publish." }
+          Add-Content $env:GITHUB_OUTPUT "version=$v", "tag=v$v", "new=$new"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.ver.outputs.new == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+      - if: steps.ver.outputs.new == 'true'
+        run: npm ci
+      - if: steps.ver.outputs.new == 'true'
+        run: node scripts/check-layout.cjs
+
+      - name: Sign in to Azure (OIDC)
+        if: steps.ver.outputs.new == 'true'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Sign the update helper script
+        if: steps.ver.outputs.new == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\app\update-install.ps1
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Package the app (unpacked)
+        if: steps.ver.outputs.new == 'true'
+        run: npx electron-builder --win dir --x64 --publish never
+
+      - name: Sign the app executable
+        if: steps.ver.outputs.new == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist\win-unpacked
+          files-folder-filter: exe
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Ruckus Mount Builder
+          description-url: https://github.com/${{ github.repository }}
+
+      - name: Build the portable EXE around the signed app
+        if: steps.ver.outputs.new == 'true'
+        run: npx electron-builder --prepackaged dist/win-unpacked --win portable --x64 --publish never
+
+      - name: Sign the portable EXE
+        if: steps.ver.outputs.new == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist\Ruckus_Mount_Builder_${{ steps.ver.outputs.version }}_Windows_x64.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Ruckus Mount Builder
+          description-url: https://github.com/${{ github.repository }}
+
+      - name: Refuse anything unsigned
+        if: steps.ver.outputs.new == 'true'
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          $files = @('app/update-install.ps1', 'dist/win-unpacked/Ruckus Mount Builder.exe', "dist/Ruckus_Mount_Builder_${v}_Windows_x64.exe")
+          $subjects = @()
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $f
+            Write-Host "$f : $($sig.Status) - $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid' -or -not $sig.TimeStamperCertificate) { throw "$f is not validly signed with a timestamp: $($sig.StatusMessage)" }
+            $subjects += $sig.SignerCertificate.Subject
+          }
+          if (($subjects | Select-Object -Unique).Count -ne 1) { throw 'Files were signed by different certificates' }
+          $info = (Get-Item "dist/Ruckus_Mount_Builder_${v}_Windows_x64.exe").VersionInfo
+          Write-Host "ProductName: $($info.ProductName)  ProductVersion: $($info.ProductVersion)"
+
+      - name: Launch the signed app and wait for its window
+        if: steps.ver.outputs.new == 'true'
+        run: node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_${{ steps.ver.outputs.version }}_Windows_x64.exe" --out "$env:RUNNER_TEMP/smoke.png"
+
+      - name: Write the update manifest, the portable ZIP and SHA256SUMS
+        if: steps.ver.outputs.new == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          node scripts/generate-update-manifest.cjs
+          $dir = 'dist/portable'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item "dist/Ruckus_Mount_Builder_${v}_Windows_x64.exe" "$dir/Ruckus Mount Builder.exe"
+          @(
+            "Ruckus Mount Builder $v",
+            '',
+            'Run "Ruckus Mount Builder.exe". Keep it in a folder of your choice; the app updates itself in place when you choose Install and restart.',
+            'Settings and update downloads are kept in %APPDATA%\Ruckus Mount Builder.',
+            "Source, help and release notes: https://github.com/${{ github.repository }}"
+          ) | Set-Content "$dir/README.txt" -Encoding utf8
+          Compress-Archive -Path "$dir/*" -DestinationPath "dist/Ruckus_Mount_Builder_${v}_Windows_x64.zip" -Force
+          $names = @("Ruckus_Mount_Builder_${v}_Windows_x64.exe", "Ruckus_Mount_Builder_${v}_Windows_x64.zip", 'update-manifest.json')
+          $lines = foreach ($n in $names) { (Get-FileHash -LiteralPath "dist/$n" -Algorithm SHA256).Hash.ToLower() + "  $n" }
+          [IO.File]::WriteAllLines((Join-Path (Get-Location) 'dist/SHA256SUMS.txt'), [string[]]$lines, (New-Object Text.UTF8Encoding($false)))
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Publish the release (draft first, then public)
+        if: steps.ver.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          $assets = @("dist/Ruckus_Mount_Builder_${v}_Windows_x64.exe", "dist/Ruckus_Mount_Builder_${v}_Windows_x64.zip", 'dist/update-manifest.json', 'dist/SHA256SUMS.txt')
+          gh release create "v$v" @assets --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Ruckus Mount Builder $v" --notes-file docs/releases/RELEASE_NOTES.md --draft
+          if ($LASTEXITCODE) { throw 'Could not create the draft release' }
+          gh release edit "v$v" --repo $env:GITHUB_REPOSITORY --draft=false --latest
+          if ($LASTEXITCODE) { throw 'Could not publish the release' }
+
+      - name: Verify the published assets
+        if: steps.ver.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          $check = Join-Path $env:RUNNER_TEMP 'published'
+          gh release download "v$v" --repo $env:GITHUB_REPOSITORY --dir $check
+          if ($LASTEXITCODE) { throw 'Could not download the published assets' }
+          foreach ($line in Get-Content dist/SHA256SUMS.txt) {
+            $hash, $name = $line -split '  ', 2
+            if ((Get-FileHash -LiteralPath (Join-Path $check $name) -Algorithm SHA256).Hash -ine $hash) { throw "$name differs from what was built" }
+          }
+          $tagSha = gh api "repos/$env:GITHUB_REPOSITORY/commits/v$v" --jq .sha
+          if ($tagSha -ne $env:GITHUB_SHA) { throw "Tag v$v points at $tagSha, not $env:GITHUB_SHA" }
+          $sig = Get-AuthenticodeSignature -LiteralPath (Join-Path $check "Ruckus_Mount_Builder_${v}_Windows_x64.exe")
+          if ($sig.Status -ne 'Valid') { throw 'The published EXE is not validly signed' }
+          Write-Host "Published v$v at $env:GITHUB_SHA; every asset matches its SHA-256 and the EXE is signed."
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.ver.outputs.new == 'true' && always()
+        with:
+          name: release-${{ steps.ver.outputs.version }}
+          path: |
+            dist/Ruckus_Mount_Builder_*_Windows_x64.exe
+            dist/Ruckus_Mount_Builder_*_Windows_x64.zip
+            dist/update-manifest.json
+            dist/SHA256SUMS.txt
+            ${{ runner.temp }}/smoke.png
+          if-no-files-found: ignore
+          retention-days: 30

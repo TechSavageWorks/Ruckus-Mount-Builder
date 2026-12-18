@@ -1,0 +1,87 @@
+# Development handoff
+
+Read [AGENTS.md](AGENTS.md) first. This file records where the project stands, what was verified and what is still
+open. Update it after every meaningful change.
+
+## Current state
+
+- **Version:** 1.0.0, the first release. Repository `TechSavageWorks/Ruckus-Mount-Builder` (public, no license
+  chosen), default branch `main`. Releases and the update feed are on the same repository.
+- **Scope approved by the owner (2026-12-18):** a public repository in TechSavageWorks; signed releases published by
+  the release workflow (push, PR, merge on green checks, signed release); fold-open mount only; every Fusion user
+  parameter editable; 3MF as a Bambu Studio project without G-code. This is history, not a standing grant for other
+  changes.
+- **Source of the geometry:** `RuckusMount_v11_Fusion.py` at its v15 state (hinge gap parameter, default 1 mm), kept
+  in the owner's Fusion project folder, not in this repository. Fusion's own STL export and build report for the
+  defaults and the `flex` set are the test fixtures in `tests/fixtures/`.
+
+## Code map
+
+| Area | Files |
+| --- | --- |
+| Desktop shell | `app/main.cjs` (window, IPC, logging), `app/preload.cjs` (`window.rmb`), `app/desktop-policy.cjs` (CSP, links, file names, window bounds), `app/desktop-settings.cjs` (atomic settings that keep unknown fields, presets), `app/desktop-handlers.cjs` (build, export, folders; lazy core loading, coalesced builds, atomic writes) |
+| Core (no Electron) | `app/core/params.cjs` (33 parameters in 5 groups, 5 derived), `app/core/geometry.cjs` (manifold-3d port of the Fusion v15 body), `app/core/checks.cjs` (hinge checks, opened reach), `app/core/stl.cjs`, `app/core/bambu3mf.cjs`, `app/core/zip.cjs`, `app/core/bambu/project_settings.json` |
+| Renderer | `app/ui/index.html`, `styles.css`, `app.js` (panel, presets, dialogs), `viewer.js` (WebGL2 viewer, no three.js), `updates.js`, `dialogs.js`, `icons.js`, `format.js` |
+| Updater | `app/update-core.cjs` (REPO, APP_ID, PRODUCT, manifest rules), `update-check.cjs`, `update-scheduler.cjs`, `update-download.cjs`, `update-staging.cjs`, `update-windows.cjs` (identity and same-signer check), `update-launch.cjs`, `update-housekeeping.cjs`, `update-controller.cjs` (state machine for the UI), `update-install.ps1` (signed helper) |
+| Icon | `assets/icon.svg` is the source; `npm run icons` (runs under Electron) writes `assets/icon.png`, `assets/icon.ico` (16 to 256) and `docs/images/logo.png` |
+| Scripts | `check-layout.cjs`, `smoke.cjs`, `generate-update-manifest.cjs`, `compare-to-fusion.cjs`, `slice-check.cjs` (local only), `build-icons.cjs` |
+| Tests | `geometry.test.cjs`, `export.test.cjs`, `app.test.cjs`, `update.test.cjs` (none load the Electron binary, so they run on Linux) |
+
+**Shared update design.** The update notice, the update section of Settings and the install review dialog follow the
+owner's shared design (as in Frame Builder): in `app/ui/updates.js`, `renderNotice()` draws the notice, `cardBody()`
+the shared card, `settingsSection()` the Settings section and `reviewInstall()` the install dialog; `versions()`,
+`whatsNew()` and `transfer()` draw their parts.
+
+## Build and test
+
+```sh
+npm ci
+node node_modules/electron/install.js   # only if node_modules/electron/dist/electron.exe is missing (npm 11)
+npm run check                           # layout check and node --test tests/
+npm start
+npm run build:windows                   # unsigned portable EXE in dist/ (about 14 minutes on the owner's PC)
+node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.0_Windows_x64.exe" --out shot.png
+node scripts/compare-to-fusion.cjs      # geometry against the Fusion fixtures, with numbers
+node scripts/slice-check.cjs <file.3mf> # Bambu Studio CLI slice (BAMBU_STUDIO overrides the EXE path)
+```
+
+`scripts/smoke.cjs` launches the app with `--inspect` on 127.0.0.1, waits for the window's health receipt, checks the
+build (no errors, every hinge check passing, preview triangle count equal to the build), clicks both export buttons,
+validates the 3MF ZIP and the STL, and captures the window. `--shots <dir>` captures the full screenshot set. With
+`--exe` it uses the real `%APPDATA%\Ruckus Mount Builder` profile and restores `settings.json` afterwards. If Electron's
+inspect-arguments fuse is ever turned off, the smoke needs another way in.
+
+## Verified (before the first commit, 2026-12-18)
+
+- **Geometry against Fusion v15:** volume delta -1.9e-5 mm³; surface distance 0.01714 mm (ours to Fusion) and
+  0.00265 mm (Fusion to ours); the `flex` set matches; hinge measurements and opened reach match the build report.
+  The test asserts 0.02 mm and 1 mm³. 47 ms per build, 5,740 triangles. A sweep of 29 builds plus 27 named
+  rejections, and 1,800 random parameter sets with no crash.
+- **Defaults:** 93.0 × 14.8 × 33.05 mm, volume 8,214.81 mm³, `leg_top_b` 24.950, opened reach 30/30 mm; hinge
+  checks 0.50 / 0.30 / 0.30 / 0.354 / 1.60 mm, all passing. `hinge_gap` 0.8 with `leg_top` 36: `leg_top_b` 28.100,
+  reach 32.95/32.95 mm.
+- **Bambu Studio CLI slice of the app's 3MF:** exit 0, 165 layers, 33 min 45 s, 10.04 g PLA (3.31 m), profiles X1
+  Carbon 0.4 / 0.20mm Standard @BBL X1C / Bambu PLA Basic @BBL X1C / Textured PEI Plate, no warnings. The owner's
+  existing hand-made print file: 33 min 50 s, 10.04 g.
+- **Tests:** `node --test tests/` 80 pass, 0 fail; layout check OK.
+- **Smoke:** pass from source and from the packaged portable EXE (WebGL2, 33 fields, 3MF 72,950 bytes, STL 5,740
+  triangles). The asar matched the working tree and manifold-3d is unpacked.
+- Hosted CI, the signed release and the update path are recorded below once they run.
+
+## Known limitations
+
+- **Bambu Studio drops `Metadata/ruckus_mount_builder.json`** (the sizes used) when you re-save the project. The
+  part and settings are unaffected.
+- The ICO holds PNG entries only (as Frame Builder's).
+- The full update install (download, helper, swap, health check, rollback) has not run against a real release yet:
+  1.0.0 has nothing to update from. The PowerShell paths are covered by tests with stubs. The first real check is the
+  1.0.0 to next-version update.
+- **Slow process start on the owner's PC:** new processes started very slowly during development (PowerShell 182 s,
+  the portable EXE about 5 minutes to a ready window), which looks like on-access scanning. The updater's waits are
+  ceilings sized for it: identity check 300 s, helper launch 300 s, helper ready 420 s, old app exit 240 s, new
+  version start 600 s. Each step ends as soon as it succeeds.
+- Parts with changed sizes have not been test-printed; the defaults are the Fusion v15 design.
+
+## Documentation and layout exceptions
+
+None. The root follows the allowlist in `scripts/check-layout.cjs`.

@@ -1,0 +1,63 @@
+{
+  "name": "ruckus-mount-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Change the fold-open Ruckus access-point wall mount's sizes and export ready-to-slice Bambu Studio 3MF projects.",
+  "author": "TechSavageWorks",
+  "license": "UNLICENSED",
+  "main": "app/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/",
+    "check": "node scripts/check-layout.cjs && node --test tests/",
+    "build:windows": "npm run check && electron-builder --win portable --x64 --publish never",
+    "smoke": "node scripts/smoke.cjs",
+    "icons": "electron scripts/build-icons.cjs"
+  },
+  "dependencies": {
+    "manifold-3d": "4.0.0"
+  },
+  "devDependencies": {
+    "electron": "44.4.5",
+    "electron-builder": "26.15.3"
+  },
+  "build": {
+    "appId": "com.techsavageworks.ruckusmountbuilder",
+    "productName": "Ruckus Mount Builder",
+    "executableName": "Ruckus Mount Builder",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/manifold-3d/**"
+    ],
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "app/**/*",
+      "assets/icon.png",
+      "assets/icon.ico",
+      "package.json",
+      "node_modules/manifold-3d/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "signExecutable": false
+    },
+    "portable": {
+      "artifactName": "Ruckus_Mount_Builder_${version}_Windows_${arch}.exe",
+      "requestExecutionLevel": "user"
+    },
+    "publish": null
+  }
+}
