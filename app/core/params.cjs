@@ -189,9 +189,9 @@ const PARAMS = [
   // ---- Hinge ----------------------------------------------------------------------------------
   {
     name: 'hinge_gap', label: 'Gap between the wings', group: 'hinge', unit: 'mm', default: 1,
-    min: 0.3, max: 6, step: 0.05,
-    help: 'Gap between the two wings as printed, back face to back face. Keep it 0.8 mm or more '
-      + 'so they print apart.',
+    min: 0.2, max: 6, step: 0.05,
+    help: 'Gap between the two wings as printed, back face to back face. 0.2 mm is the smallest gap '
+      + 'the printer keeps open; a smaller gap folds tighter.',
   },
   {
     name: 'hinge_t', label: 'Hinge band thickness', group: 'hinge', unit: 'mm', default: 0.6,
@@ -298,13 +298,6 @@ function resolve(input) {
         });
       }
     }
-  }
-  if (values.hinge_gap < 0.8 - 1e-9) {
-    warnings.push({
-      name: 'hinge_gap',
-      message: `The wings are only ${fmt(values.hinge_gap)} mm apart as printed; keep the gap 0.8 mm `
-        + 'or more so they print as two wings and do not fuse.',
-    });
   }
   return { values, errors, warnings };
 }

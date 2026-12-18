@@ -42,7 +42,7 @@ const { GROUPS, PARAMS, defaults, resolve } = require('./params.cjs');
 // resolve(input) -> { values, errors, warnings }
 //   values:   every parameter, derived ones computed (input missing a value falls back to its default)
 //   errors:   [{ name, message }]  the part cannot be built (out of range, impossible geometry)
-//   warnings: [{ name, message }]  it builds, but something is risky (thin hinge web, gap under 0.8 mm)
+//   warnings: [{ name, message }]  it builds, but something is risky (thin hinge web, thin plastic)
 ```
 
 Names, defaults and formulas match the Fusion script's user parameters exactly (`hinge_gap`,

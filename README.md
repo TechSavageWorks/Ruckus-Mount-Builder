@@ -158,8 +158,8 @@ dialog.
 <details>
 <summary><b>What the hinge sizes do</b></summary>
 
-- **Gap between the wings** (`hinge_gap`, default 1 mm): the air between the two wings as printed. A smaller gap folds
-  tighter; too small and the wings fuse.
+- **Gap between the wings** (`hinge_gap`, default 1 mm): the air between the two wings as printed, 0.2 to 6 mm. A
+  smaller gap folds tighter; 0.2 mm is the smallest gap the printer reliably keeps open.
 - **Hinge band thickness** (`hinge_t`): the thin band under the wings that bends when you fold the mount open.
 - **Notch depth** and **Notch height** (`hinge_notch_d`, `hinge_notch_h`): the notch in the bottom edge of each wing
   that holds the band, so the wall face stays flat once the mount is open.
