@@ -60,7 +60,7 @@ reach. A geometry change that moves these numbers needs a new Fusion export to c
 
 ```sh
 npm ci
-npm run check            # layout allowlist + node --test tests/
+npm run check            # layout allowlist + node --test "tests/*.test.cjs"
 npm start                # run from source
 npm run build:windows    # unsigned portable EXE in dist/
 node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_<v>_Windows_x64.exe" --out shot.png
@@ -68,7 +68,8 @@ node scripts/slice-check.cjs <file.3mf>   # local only: Bambu Studio CLI slices 
 ```
 
 npm 11 skips install scripts by default; after a fresh `npm ci` on a developer PC run `node node_modules/electron/install.js`
-if `node_modules/electron/dist/electron.exe` is missing. CI uses Node 22 (npm 10), which runs it.
+if `node_modules/electron/dist/electron.exe` is missing. CI uses Node 22 (npm 10), which runs it. Run the tests through the quoted glob `"tests/*.test.cjs"`: Node 22 reads a bare
+`node --test tests/` as one file and fails, although newer Node accepts it.
 
 ## Layout
 

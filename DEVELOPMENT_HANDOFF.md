@@ -37,7 +37,7 @@ the shared card, `settingsSection()` the Settings section and `reviewInstall()` 
 ```sh
 npm ci
 node node_modules/electron/install.js   # only if node_modules/electron/dist/electron.exe is missing (npm 11)
-npm run check                           # layout check and node --test tests/
+npm run check                           # layout check and node --test "tests/*.test.cjs"
 npm start
 npm run build:windows                   # unsigned portable EXE in dist/ (about 14 minutes on the owner's PC)
 node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.0_Windows_x64.exe" --out shot.png
@@ -63,7 +63,7 @@ inspect-arguments fuse is ever turned off, the smoke needs another way in.
 - **Bambu Studio CLI slice of the app's 3MF:** exit 0, 165 layers, 33 min 45 s, 10.04 g PLA (3.31 m), profiles X1
   Carbon 0.4 / 0.20mm Standard @BBL X1C / Bambu PLA Basic @BBL X1C / Textured PEI Plate, no warnings. The owner's
   existing hand-made print file: 33 min 50 s, 10.04 g.
-- **Tests:** `node --test tests/` 80 pass, 0 fail; layout check OK.
+- **Tests:** `node --test "tests/*.test.cjs"` 80 pass, 0 fail; layout check OK.
 - **Smoke:** pass from source and from the packaged portable EXE (WebGL2, 33 fields, 3MF 72,950 bytes, STL 5,740
   triangles). The asar matched the working tree and manifold-3d is unpacked.
 - Hosted CI, the signed release and the update path are recorded below once they run.

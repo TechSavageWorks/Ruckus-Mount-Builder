@@ -34,7 +34,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/check-layout.cjs
-      - run: node --test tests/
+      - run: node --test "tests/*.test.cjs"
 
   windows:
     needs: checks
@@ -49,7 +49,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: node --test tests/
+      - run: node --test "tests/*.test.cjs"
       - name: Build the unsigned portable app
         run: npx electron-builder --win portable --x64 --publish never
       - name: Launch the packaged app and wait for its window

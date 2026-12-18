@@ -20,7 +20,7 @@ loads simply in Node; the renderer only receives mesh buffers over IPC.
 
 ## Core modules (`app/core/`)
 
-Plain CommonJS for Node 22 and later. They never import `electron`, so `node --test tests/` runs
+Plain CommonJS for Node 22 and later. They never import `electron`, so `node --test "tests/*.test.cjs"` runs
 them directly. All lengths are millimetres.
 
 ### Coordinates (same as the Fusion script)
@@ -95,7 +95,7 @@ writer on Node's `zlib`, so there is no extra dependency.
 
 ## Tests
 
-`node --test tests/` runs every `tests/*.test.cjs`:
+`node --test "tests/*.test.cjs"` runs every test file:
 
 - `geometry.test.cjs`: default parameters match Fusion's v15 fold-open export
   (`tests/fixtures/fusion_v15_fold-open.stl`) to within 0.02 mm surface distance and 1 mm^3 volume
