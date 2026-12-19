@@ -75,6 +75,7 @@ npm start                # run from source
 npm run build:windows    # unsigned portable EXE in dist/
 node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_<v>_Windows_x64.exe" --out shot.png
 node scripts/slice-check.cjs <file.3mf>   # local only: Bambu Studio CLI slices the 3MF
+node scripts/smoke.cjs --software-gl --shots <dir>   # README screenshots (see DEVELOPMENT_HANDOFF.md)
 ```
 
 npm 11 skips install scripts by default; after a fresh `npm ci` on a developer PC run `node node_modules/electron/install.js`
