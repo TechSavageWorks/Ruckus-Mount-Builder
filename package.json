@@ -1,6 +1,6 @@
 {
   "name": "ruckus-mount-builder",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Change the fold-open Ruckus access-point wall mount's sizes and export ready-to-slice Bambu Studio 3MF projects.",
   "author": "TechSavageWorks",

@@ -5,7 +5,9 @@ open. Update it after every meaningful change.
 
 ## Current state
 
-- **Version:** 1.1.0: the shared builder look (as Cable Buddy Builder and Frame Builder 3.52.0, with this app's blue
+- **Version:** 1.1.1: the update installer starts directly, without a bootstrap PowerShell (see the 1.0.3 to 1.1.0
+  update below).
+  1.1.0: the shared builder look (as Cable Buddy Builder and Frame Builder 3.52.0, with this app's blue
   accent), default and range under every size, a How to use guide (F1) and a three-way theme button. Screen-only:
   geometry, checks and exports are unchanged.
   1.0.3: the install dialog shows the installer's progress, and update notes keep wrapped lines.
@@ -118,11 +120,18 @@ Settings shots show the throwaway profile path, so they are not used in the READ
   happens again, read `install.log` and `logs\app.log` ("Install: ..." lines) to see which step was slow.
 - **1.0.2 to 1.0.3 on the owner's PC (2026-12-19): went fine**, per the owner. This is the first update that completed
   through the app on its own (download, verification, helper, restart).
+- **1.0.3 to 1.1.0 on the owner's PC (2026-12-19): never closed itself.** The dialog sat on "Starting the Windows
+  installer... 3:20": the bootstrap PowerShell that ran Start-Process for the helper had not finished after more
+  than three minutes (Windows PowerShell starts take about 3 minutes there), and it had a 300 s limit. Since 1.1.1
+  `update-launch.cjs` starts the helper itself as a detached process (`spawn`, `detached`, output to the updates
+  folder, `unref`), which saves one PowerShell start; the helper's ready wait is 600 s to cover its own start. A
+  Windows-only test starts a real helper and checks that its `$PID` is the ID the app waits on. Updates *to* 1.1.1
+  still run 1.1.0's code, so the first update that uses the new start is 1.1.1 to the next version.
 - 1.0.1 and 1.0.2 shipped update notes cut at the end of each bullet's first line: the manifest script read only
   `- ` lines. `summaryNotes()` in `scripts/generate-update-manifest.cjs` now joins indented continuation lines.
 - **Slow process start on the owner's PC:** new processes started very slowly during development (PowerShell 182 s,
   the portable EXE about 5 minutes to a ready window), which looks like on-access scanning. The updater's waits are
-  ceilings sized for it: identity check 300 s, helper launch 300 s, helper ready 420 s, old app exit 240 s, new
+  ceilings sized for it: identity check 300 s, helper start and ready 600 s (since 1.1.1 the helper starts directly, without a bootstrap PowerShell), old app exit 240 s, new
   version start 600 s. Each step ends as soon as it succeeds.
 - **manifold-3d is imported by file path, not by package name** (`manifoldEntry()` in `app/core/geometry.cjs`).
   1.0.0's `import('manifold-3d')` from inside `app.asar` failed on the owner's Windows PC ("Cannot find package

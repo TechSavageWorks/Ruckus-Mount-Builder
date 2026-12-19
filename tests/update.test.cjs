@@ -500,7 +500,7 @@ test('controller: install shows each preparation step, then closes for the insta
     assert.equal(r.ok, true); assert.equal(quit, 1);
     const steps = sent.map(s => s.installStep).filter(Boolean);
     assert.deepEqual([...new Set(steps.map(s => s.text))],
-      ['Starting the Windows installer', 'Windows installer started', 'Checking the downloaded update', 'Closing to install']);
+      ['Starting the Windows installer', 'Waiting for the Windows installer to start', 'Checking the downloaded update', 'Closing to install']);
     assert.equal(steps[0].helper, false); assert.equal(steps.at(-1).helper, true);
     assert.ok(steps.every(s => s.since > 0));
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
@@ -511,4 +511,50 @@ test('the install helper parses in Windows PowerShell', { skip: process.platform
   const file = path.join(__dirname, '../app/update-install.ps1');
   const code = "$e=$null;[void][Management.Automation.Language.Parser]::ParseFile($env:RMB_PS1,[ref]$null,[ref]$e);if($e){$e|ForEach-Object{$_.ToString()};exit 1}";
   execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', code], { env: { ...process.env, RMB_PS1: file }, encoding: 'utf8' });
+});
+
+test('the install helper starts directly as a detached PowerShell, with no bootstrap process', async () => {
+  const { launchWindowsHelper } = require('../app/update-launch.cjs');
+  const folder = tmp('rmb-launch-');
+  const helper = path.join(folder, 'helper-' + 'e'.repeat(24) + '.ps1'), job = path.join(folder, 'install-' + 'e'.repeat(24) + '.json');
+  const calls = [];
+  const fakeSpawn = (file, args, options) => {
+    const child = new EventEmitter(); child.pid = 4321; child.unref = () => { child.unrefed = true; };
+    calls.push({ file, args, options, child });
+    setImmediate(() => child.emit('spawn'));
+    return child;
+  };
+  try {
+    const r = await launchWindowsHelper(helper, job, folder, { spawn: fakeSpawn, platform: 'win32', env: { SystemRoot: 'C:\\Windows' } });
+    assert.equal(r.pid, 4321);
+    assert.equal(calls.length, 1, 'one process: the helper itself');
+    const [{ file, args, options, child }] = calls;
+    assert.match(file, /WindowsPowerShell[\\/]v1\.0[\\/]powershell\.exe$/);
+    assert.deepEqual(args.slice(-4), ['-File', helper, '-JobFile', job]);
+    assert.ok(args.includes('-NoProfile'));
+    assert.equal(options.detached, true); assert.equal(options.windowsHide, true); assert.equal(options.cwd, folder);
+    assert.equal(options.stdio[0], 'ignore');
+    assert.ok(child.unrefed, 'the app does not wait for the helper');
+    assert.ok(fs.existsSync(r.helperLog) && fs.existsSync(path.join(folder, 'helper-' + 'e'.repeat(24) + '.out.log')));
+    // A helper that cannot start is reported, not waited on.
+    const failing = () => { const c = new EventEmitter(); setImmediate(() => c.emit('error', Object.assign(Error('spawn ENOENT'), { code: 'ENOENT' }))); return c; };
+    const helper2 = path.join(folder, 'helper-' + 'f'.repeat(24) + '.ps1');
+    await assert.rejects(launchWindowsHelper(helper2, job, folder, { spawn: failing, platform: 'win32', env: {} }), /could not start the installer/);
+    await assert.rejects(launchWindowsHelper(helper, job, folder, { platform: 'linux' }), /Windows installer required/);
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('a real detached helper reports the same process ID the app waits on', { skip: process.platform !== 'win32' && 'Windows only' }, async () => {
+  const { launchWindowsHelper } = require('../app/update-launch.cjs');
+  const folder = tmp('rmb-launch-real-');
+  const helper = path.join(folder, 'helper-' + '1'.repeat(24) + '.ps1'), job = path.join(folder, 'my job.json');
+  fs.writeFileSync(helper, "param([string]$JobFile)\n[IO.File]::WriteAllText((Join-Path (Split-Path -Parent $JobFile) 'pid.txt'), [string]$PID)\n");
+  try {
+    const r = await launchWindowsHelper(helper, job, folder);
+    const pidFile = path.join(folder, 'pid.txt');
+    for (let i = 0; i < 600 && !fs.existsSync(pidFile); i++) await new Promise(res => setTimeout(res, 200));
+    assert.equal(Number(fs.readFileSync(pidFile, 'utf8')), r.pid);
+  } finally {
+    for (let i = 0; i < 20; i++) { try { fs.rmSync(folder, { recursive: true, force: true }); break; } catch { await new Promise(res => setTimeout(res, 250)); } }
+  }
 });

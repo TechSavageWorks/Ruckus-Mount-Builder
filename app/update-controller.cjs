@@ -50,7 +50,7 @@ function createUpdateController({
   portablePath = () => '', canInstall = () => false, scheduled = () => false, desktopPath = () => '',
   operationBusy = async () => false, quit = () => {}, clock = Date.now,
   download, verifyIdentity, launchHelper, hashFile, stagePath, isRunning,
-  helperScript, helperTimeout = 420000,
+  helperScript, helperTimeout = 600000, // includes the helper's own PowerShell start (about 3 minutes on a busy PC)
 }) {
   let phase = 'idle', manual = false, message = '', errorKind = '', retryAfter = 0;
   let info = null, verified = null, installedVersion = '';
@@ -187,7 +187,7 @@ function createUpdateController({
         fs.writeFileSync(jobFile, JSON.stringify(job), { mode: 0o600, flag: 'wx' });
         fs.writeFileSync(helper, fs.readFileSync(helperScript), { mode: 0o600, flag: 'wx' });
         const child = await launchHelper(helper, jobFile, folder);
-        setStep('Windows installer started', true);
+        setStep('Waiting for the Windows installer to start', true);
         await waitForHelper(path.join(folder, 'ready-' + id + '.json'), id, child, path.join(folder, 'result-' + id + '.json'), child.helperLog,
           { isRunning, timeout: helperTimeout, progressFile: path.join(folder, 'progress-' + id + '.json'), onStep: text => setStep(text, true) });
         setStep('Closing to install', true);
