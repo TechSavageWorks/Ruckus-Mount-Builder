@@ -18,20 +18,21 @@
   <header class="appbar">
     <button id="drawerToggle" class="btn drawer-toggle" type="button" aria-expanded="false" aria-controls="panel"><span data-icon="panel"></span><span class="btn-label">Sizes</span></button>
     <img class="app-logo" src="../../assets/icon.png" alt="" width="30" height="30">
-    <div class="app-title"><h1>Ruckus Mount Builder</h1><span id="appVersion" class="version-tag"></span></div>
+    <div class="app-title"><h1>Ruckus Mount Builder</h1><span id="appVersion" class="version-tag" title="Installed version"></span></div>
     <div class="appbar-spacer"></div>
-    <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch to the dark theme" title="Switch to the dark theme"><span data-icon="moon"></span></button>
-    <button id="settingsButton" class="icon-btn" type="button" aria-label="Settings" title="Settings"><span data-icon="sliders"></span></button>
     <div class="menu-wrap">
-      <button id="helpButton" class="btn ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span data-icon="help"></span><span class="btn-label">Help</span><span data-icon="chevronDown"></span></button>
+      <button id="helpButton" class="icon-btn" type="button" aria-label="Help" title="Help (F1 opens How to use)" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span data-icon="help"></span></button>
       <div id="helpMenu" class="menu" role="menu" aria-label="Help" tabindex="-1" hidden>
+        <button class="menu-item" type="button" role="menuitem" data-action="how-to"><span data-icon="info"></span>How to use<kbd class="menu-key">F1</kbd></button>
         <button class="menu-item" type="button" role="menuitem" data-action="tips"><span data-icon="book"></span>Assembly &amp; print tips</button>
         <button class="menu-item" type="button" role="menuitem" data-action="keys"><span data-icon="keyboard"></span>Keyboard shortcuts</button>
         <button class="menu-item" type="button" role="menuitem" data-action="check-updates"><span data-icon="refresh"></span>Check for updates</button>
         <div class="menu-sep" role="separator"></div>
-        <button class="menu-item" type="button" role="menuitem" data-action="about"><span data-icon="info"></span>About Ruckus Mount Builder</button>
+        <button class="menu-item" type="button" role="menuitem" data-action="about"><span data-icon="cube"></span>About Ruckus Mount Builder</button>
       </div>
     </div>
+    <button id="settingsButton" class="icon-btn" type="button" aria-label="Settings" title="Settings"><span data-icon="gear"></span></button>
+    <button id="themeToggle" class="icon-btn" type="button" aria-label="Theme" title="Theme"><span data-icon="auto"></span></button>
   </header>
 
   <div class="workspace">
