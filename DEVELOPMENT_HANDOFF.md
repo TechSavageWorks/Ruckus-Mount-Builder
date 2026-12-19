@@ -82,6 +82,8 @@ inspect-arguments fuse is ever turned off, the smoke needs another way in.
   the app. Since 1.0.3 the helper logs each step with its time in `updates\install.log` and writes
   `progress-<id>.json`, and the dialog shows the step, the elapsed time and that closing the app is fine. If it
   happens again, read `install.log` and `logs\app.log` ("Install: ..." lines) to see which step was slow.
+- **1.0.2 to 1.0.3 on the owner's PC (2026-12-19): went fine**, per the owner. This is the first update that completed
+  through the app on its own (download, verification, helper, restart).
 - 1.0.1 and 1.0.2 shipped update notes cut at the end of each bullet's first line: the manifest script read only
   `- ` lines. `summaryNotes()` in `scripts/generate-update-manifest.cjs` now joins indented continuation lines.
 - **Slow process start on the owner's PC:** new processes started very slowly during development (PowerShell 182 s,
