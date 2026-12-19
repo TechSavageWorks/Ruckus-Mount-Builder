@@ -314,7 +314,10 @@ async function screenshots(inspector, shot, dir) {
     await new Promise(r => setTimeout(r, 600));
     await page("document.getElementById('presetsButton').click(); true");`);
   await take('13-light-save-preset', `await page("[...document.querySelectorAll('#presetsMenu .menu-item')].pop().click(); true");`);
-  await inspector.run(`await page("document.querySelector('dialog[open] .modal-foot button:not(.primary)')?.click(); true"); return true;`);
+  await take('14-light-how-to-use', `await page("document.querySelector('dialog[open] .modal-foot button:not(.primary)')?.click(); true");
+    await new Promise(r => setTimeout(r, 300));
+    await page("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1', bubbles: true })); true");`);
+  await inspector.run(`await page("document.querySelector('dialog[open] .modal-foot button.primary')?.click(); true"); return true;`);
   await inspector.run(`await page(${JSON.stringify(`window.RMBApp.setTheme(${JSON.stringify(original)})`)}); win.setBounds({ width: 1360, height: 880 }); return true;`);
   log('Review screenshots:\n  ' + files.join('\n  '));
 }

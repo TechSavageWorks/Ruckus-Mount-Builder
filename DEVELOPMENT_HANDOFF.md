@@ -5,7 +5,10 @@ open. Update it after every meaningful change.
 
 ## Current state
 
-- **Version:** 1.0.3: the install dialog shows the installer's progress, and update notes keep wrapped lines.
+- **Version:** 1.1.0: the shared builder look (as Cable Buddy Builder and Frame Builder 3.52.0, with this app's blue
+  accent), default and range under every size, a How to use guide (F1) and a three-way theme button. Screen-only:
+  geometry, checks and exports are unchanged.
+  1.0.3: the install dialog shows the installer's progress, and update notes keep wrapped lines.
   1.0.2: the wing gap goes down to 0.2 mm without a warning (owner: the printer holds 0.2 mm).
   1.0.0 (the first release) could not build the part on the owner's PC; 1.0.1 fixes it.
   Repository `TechSavageWorks/Ruckus-Mount-Builder` (public, no license chosen), default branch `main`. Releases and the update feed are on the same repository.
@@ -29,6 +32,10 @@ open. Update it after every meaningful change.
 | Scripts | `check-layout.cjs`, `smoke.cjs`, `generate-update-manifest.cjs`, `compare-to-fusion.cjs`, `slice-check.cjs` (local only), `build-icons.cjs` |
 | Tests | `geometry.test.cjs`, `export.test.cjs`, `app.test.cjs`, `update.test.cjs` (none load the Electron binary, so they run on Linux) |
 
+**Shared look.** Since 1.1.0 the renderer uses the owner's shared builder design (see AGENTS.md "One look"). The
+parameter rows are drawn by `renderField()` and the card heads by `renderPanel()` in `app/ui/app.js`; `applyTheme()`
+sets the theme button, `howToDialog()` is the F1 guide. The viewer's colours are `VIEWER_THEMES` in `app.js`.
+
 **Shared update design.** The update notice, the update section of Settings and the install review dialog follow the
 owner's shared design (as in Frame Builder): in `app/ui/updates.js`, `renderNotice()` draws the notice, `cardBody()`
 the shared card, `settingsSection()` the Settings section and `reviewInstall()` the install dialog; `versions()`,
@@ -42,7 +49,7 @@ node node_modules/electron/install.js   # only if node_modules/electron/dist/ele
 npm run check                           # layout check and node --test "tests/*.test.cjs"
 npm start
 npm run build:windows                   # unsigned portable EXE in dist/ (about 14 minutes on the owner's PC)
-node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.0.3_Windows_x64.exe" --out shot.png
+node scripts/smoke.cjs --exe "dist/Ruckus_Mount_Builder_1.1.0_Windows_x64.exe" --out shot.png
 node scripts/compare-to-fusion.cjs      # geometry against the Fusion fixtures, with numbers
 node scripts/slice-check.cjs <file.3mf> # Bambu Studio CLI slice (BAMBU_STUDIO overrides the EXE path)
 ```
@@ -52,6 +59,14 @@ build (no errors, every hinge check passing, preview triangle count equal to the
 validates the 3MF ZIP and the STL, and captures the window. `--shots <dir>` captures the full screenshot set. With
 `--exe` it uses the real `%APPDATA%\Ruckus Mount Builder` profile and restores `settings.json` afterwards. If Electron's
 inspect-arguments fuse is ever turned off, the smoke needs another way in.
+
+## Verified for 1.1.0 (2026-12-19, before the pull request)
+
+- `npm run check`: layout OK, 84 pass, 0 fail, 1 skipped off Windows. Smoke from source on Linux (xvfb, no WebGL) with
+  the full `--shots` set: PASS, 33 fields, 3MF and STL exported through the page, STL 5,740 triangles.
+- Exports through the real handlers, 1.0.3 tree against this one with the same app version: the STL is byte-identical
+  and every 3MF entry matches once the save date and the random `p:UUID` values (new on every export) are masked.
+  `app/core` and the desktop handlers are unchanged. Hosted Windows CI and the signed release are recorded once they run.
 
 ## Verified (before the first commit, 2026-12-18)
 

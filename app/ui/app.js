@@ -6,8 +6,8 @@
   const F = window.RMBFormat, D = window.RMBDialogs, { icon } = window.RMBIcons, h = D.h;
   const $ = id => document.getElementById(id);
   const VIEWER_THEMES = {
-    light: { bg: '#e8edf4', part: '#6d8dc0', edge: '#22324d', grid: '#cbd3df', gridMajor: '#a7b3c5', axis: ['#d0353d', '#23904d', '#3159cc'] },
-    dark: { bg: '#121b2c', part: '#88a5d8', edge: '#080d18', grid: '#222e45', gridMajor: '#33415d', axis: ['#ff8a8f', '#74d99b', '#8fb1ff'] },
+    light: { bg: '#e9ebf0', part: '#6d8dc0', edge: '#22324d', grid: '#d0d3db', gridMajor: '#b0b5c1', axis: ['#d0353d', '#23904d', '#3159cc'] },
+    dark: { bg: '#171a21', part: '#88a5d8', edge: '#0a0c11', grid: '#262a34', gridMajor: '#383d4b', axis: ['#ff8a8f', '#74d99b', '#8fb1ff'] },
   };
 
   const state = {
@@ -40,14 +40,18 @@
 
   // ---------- theme ----------
   const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const THEMES = ['system', 'light', 'dark'];
+  const THEME_NAMES = { system: 'Match Windows', light: 'Light', dark: 'Dark' };
   function resolvedTheme() { return state.theme === 'dark' || (state.theme === 'system' && darkQuery.matches) ? 'dark' : 'light'; }
+  function nextTheme() { return THEMES[(THEMES.indexOf(state.theme) + 1) % THEMES.length]; }
   function applyTheme() {
     const t = resolvedTheme();
     document.documentElement.dataset.theme = t;
-    const toggle = $('themeToggle');
-    const label = t === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme';
-    toggle.setAttribute('aria-label', label); toggle.title = label + (state.theme === 'system' ? ' (now following Windows)' : '');
-    toggle.replaceChildren(icon(t === 'dark' ? 'sun' : 'moon'));
+    // One button cycles Match Windows, Light and Dark; its icon shows the current choice.
+    const toggle = $('themeToggle'), choice = THEMES.includes(state.theme) ? state.theme : 'system';
+    const label = 'Theme: ' + THEME_NAMES[choice] + '. Click for ' + THEME_NAMES[nextTheme()] + '.';
+    toggle.setAttribute('aria-label', label); toggle.title = label;
+    toggle.replaceChildren(icon(choice === 'system' ? 'auto' : choice === 'light' ? 'sun' : 'moon'));
     if (viewer) viewer.setTheme(VIEWER_THEMES[t]);
     for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === state.theme));
   }
@@ -70,8 +74,9 @@
       const bodyId = 'card-' + group.id;
       const collapsed = state.ui.collapsed.includes(group.id);
       const badges = h('span', { class: 'card-badges' });
+      const changedCount = h('span', { class: 'changed-count' });
       const head = h('button', { type: 'button', class: 'card-head', 'aria-expanded': String(!collapsed), 'aria-controls': bodyId },
-        icon('chevronDown', 'chev'), h('span', { class: 'card-title' }, group.label), badges);
+        h('span', { class: 'card-title' }, group.label), changedCount, badges, icon('chevronDown', 'chev'));
       const body = h('div', { class: 'card-body', id: bodyId, hidden: collapsed });
       const basic = params.filter(p => !p.advanced), advanced = params.filter(p => p.advanced);
       for (const p of basic) body.append(renderField(p));
@@ -87,7 +92,7 @@
       }
       head.addEventListener('click', () => setCollapsed(group.id, head.getAttribute('aria-expanded') === 'true'));
       const card = h('section', { class: 'card', 'aria-label': group.label }, head, body);
-      state.cards.set(group.id, { card, head, body, badges, moreBody, moreToggle });
+      state.cards.set(group.id, { card, head, body, badges, changedCount, moreBody, moreToggle });
       host.append(card);
     }
     refreshFields();
@@ -112,25 +117,28 @@
   function renderField(p) {
     const id = 'f-' + p.name, msgId = 'm-' + p.name;
     const unit = F.unitLabel(p.unit);
-    const tipButton = h('button', { type: 'button', class: 'icon-btn small tip-btn', 'aria-label': 'About ' + p.label, title: 'About this setting', 'aria-expanded': 'false', 'aria-controls': 'tipPop' }, icon('help'));
+    const tipButton = h('button', { type: 'button', class: 'tip-btn', 'aria-label': 'About ' + p.label, title: 'About this setting', 'aria-expanded': 'false', 'aria-controls': 'tipPop' }, '?');
     tipButton.addEventListener('click', () => toggleTip(tipButton, p));
     const msg = h('p', { class: 'field-msg', id: msgId });
     if (p.derived) {
       const value = h('span', { class: 'derived-value', id }, '-');
       const el = h('div', { class: 'field derived', dataset: { name: p.name } },
-        h('div', { class: 'field-top' }, h('span', { class: 'field-label' }, p.label, h('span', { class: 'read-only-tag' }, 'auto')), tipButton),
+        h('div', { class: 'field-top' }, h('span', { class: 'field-label' }, p.label, tipButton, h('span', { class: 'read-only-tag' }, 'auto'))),
         h('div', { class: 'field-controls' }, h('div', { class: 'formula' }, '= ' + plainFormula(p.formula)), value),
         msg);
       state.fields.set(p.name, { el, p, value, msg, derived: true });
       return el;
     }
-    const reset = h('button', { type: 'button', class: 'icon-btn small reset-btn', 'aria-label': 'Reset ' + p.label + ' to ' + F.formatValue(p.default, p.step) + ' ' + unit, title: 'Reset to ' + F.formatValue(p.default, p.step) + ' ' + unit, hidden: true }, icon('reset'));
+    const reset = h('button', { type: 'button', class: 'reset-btn', 'aria-label': 'Reset ' + p.label + ' to ' + F.formatValue(p.default, p.step) + ' ' + unit, title: 'Back to ' + F.formatValue(p.default, p.step) + ' ' + unit, hidden: true }, 'Reset');
     const text = h('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', 'aria-describedby': msgId, 'aria-label': p.label + ' in ' + (p.unit === 'deg' ? 'degrees' : 'millimetres') });
     const hasRange = Number.isFinite(p.min) && Number.isFinite(p.max) && p.max > p.min;
     const slider = hasRange ? h('input', { type: 'range', min: String(p.min), max: String(p.max), step: String(p.step || 'any'), tabindex: '-1', 'aria-hidden': 'true' }) : h('span');
+    const plain = n => F.formatValue(n, p.step).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    const defaultText = 'Default ' + plain(p.default) + ' ' + unit + '.' + (hasRange ? ' Range ' + plain(p.min) + ' to ' + plain(p.max) + '.' : '');
     const el = h('div', { class: 'field', dataset: { name: p.name } },
-      h('div', { class: 'field-top' }, h('label', { class: 'field-label', for: id }, p.label), tipButton, reset),
+      h('div', { class: 'field-top' }, h('span', { class: 'field-label' }, h('label', { for: id }, p.label), tipButton), reset),
       h('div', { class: 'field-controls' }, slider, h('div', { class: 'num' }, text, h('span', { class: 'unit', 'aria-hidden': 'true' }, unit))),
+      h('p', { class: 'field-default' }, defaultText),
       msg);
     const field = { el, p, text, slider: hasRange ? slider : null, reset, msg };
     state.fields.set(p.name, field);
@@ -174,6 +182,13 @@
     const changed = Math.abs(v - f.p.default) > 1e-9;
     f.el.classList.toggle('changed', changed);
     f.reset.hidden = !changed;
+    refreshChangedCount(f.p.group);
+  }
+  function refreshChangedCount(groupId) {
+    const c = state.cards.get(groupId); if (!c) return;
+    let n = 0;
+    for (const f of state.fields.values()) if (f.p.group === groupId && !f.derived && f.el.classList.contains('changed')) n++;
+    c.changedCount.textContent = n ? n + ' changed' : '';
   }
   function refreshFields() {
     for (const name of state.fields.keys()) syncField(name);
@@ -456,6 +471,26 @@
   }
 
   // ---------- Help and Settings ----------
+  function howToDialog() {
+    if (D.isOpen()) return;
+    const step = (title, text) => h('li', {}, h('div', {}, h('strong', {}, title), h('p', {}, text)));
+    // The tips open once this dialog has closed and handed focus back.
+    D.open({
+      title: 'How to use Ruckus Mount Builder', subtitle: 'From sizes to a file for Bambu Studio', size: 'md', labelledIcon: icon('info'),
+      body: h('div', {},
+        h('ol', { class: 'tips' },
+          step('Set the sizes', 'Each card on the left holds a group of sizes. Drag a slider or type a value. The ? next to a size explains it, and Reset puts back its default. More settings opens the sizes you rarely change.'),
+          step('Watch the hinge checks', 'The strip under the preview measures the printed hinge. A green check passes; a red one tells you which size to change. Sizes the part cannot use are marked in red.'),
+          step('Look at the part', 'Drag to rotate, right-drag or Shift-drag to pan and scroll to zoom. 3D, Front, Top and End jump to a view, and Fit brings the whole part back.'),
+          step('Export', 'Export 3MF for Bambu Studio saves a ready-to-slice project. Export STL saves the part alone for other slicers.'),
+          step('Keep your sizes', 'Presets saves the current sizes under a name. The app also remembers the last sizes you used.')),
+        h('p', { class: 'tips-note' }, 'Press F1 at any time to open this guide.')),
+      actions: [
+        { label: 'Assembly & print tips', iconName: 'book', value: 'tips' },
+        { label: 'Close', kind: 'primary', value: null, autofocus: true },
+      ],
+    }).then(v => { if (v === 'tips') tipsDialog(); });
+  }
   function tipsDialog() {
     const tip = (title, text) => h('li', {}, h('div', {}, h('strong', {}, title), h('p', {}, text)));
     D.open({
@@ -527,7 +562,7 @@
           D.button('Open folder', { iconName: 'folder', onClick: () => rmb.openDataFolder() })),
         h('p', { class: 'note' }, 'Your sizes, presets, theme, window position, logs and update downloads are kept for your Windows account in:'),
         h('div', { class: 'path-box' }, h('span', {}, info.dataFolder || ''))));
-    const dlg = D.open({ title: 'Settings', size: 'lg', labelledIcon: icon('sliders'), body, actions: [{ label: 'Close', kind: 'primary', value: null }] });
+    const dlg = D.open({ title: 'Settings', size: 'lg', labelledIcon: icon('gear'), body, actions: [{ label: 'Close', kind: 'primary', value: null }] });
     if (focus === 'updates') {
       const target = dlg.body.querySelector('#settings-updates');
       if (target) { target.scrollIntoView({ block: 'start' }); target.querySelector('button')?.focus({ preventScroll: true }); }
@@ -536,16 +571,18 @@
 
   // ---------- wiring ----------
   function wire() {
-    $('themeToggle').addEventListener('click', () => setTheme(resolvedTheme() === 'dark' ? 'light' : 'dark'));
+    $('themeToggle').addEventListener('click', () => setTheme(nextTheme()));
     $('settingsButton').addEventListener('click', () => settingsDialog());
     D.menu($('helpButton'), $('helpMenu'));
     $('helpMenu').addEventListener('click', e => {
       const action = e.target.closest('[data-action]')?.dataset.action;
-      if (action === 'tips') tipsDialog();
+      if (action === 'how-to') howToDialog();
+      else if (action === 'tips') tipsDialog();
       else if (action === 'keys') keysDialog();
       else if (action === 'about') aboutDialog();
       else if (action === 'check-updates') window.RMBUpdates.check();
     });
+    document.addEventListener('keydown', e => { if (e.key === 'F1') { e.preventDefault(); howToDialog(); } });
     D.menu($('presetsButton'), $('presetsMenu'), { onOpen: renderPresetsMenu });
     $('presetsButton').addEventListener('pointerdown', () => { loadPresets(); });
     $('resetAll').addEventListener('click', resetAll);

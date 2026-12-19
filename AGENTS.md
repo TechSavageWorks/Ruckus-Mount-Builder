@@ -56,6 +56,16 @@ reach. A geometry change that moves these numbers needs a new Fusion export to c
 - One update design shared with the owner's other apps (notice, settings section, install dialog); see
   DEVELOPMENT_HANDOFF.md for the drawing functions.
 
+## One look (1.1.0)
+
+- The window and every dialog follow the owner's shared builder design (Cable Buddy Builder, Frame Builder) with this
+  app's blue accent: tokens at the top of `app/ui/styles.css`, small uppercase card titles, parameter rows (label,
+  round `?` tip, `Reset` link, slider and value, "Default ... Range ..." line), and the preview and checks on cards.
+- Top bar: version chip, `?` Help menu (How to use = F1, tips, keys, check for updates, about), gear for Settings, and
+  a theme button that cycles Match Windows, Light and Dark (saved as `theme`). Themed in-app dialogs only.
+- UI changes are screen-only: never change geometry, checks or export bytes with them. `scripts/smoke.cjs` relies on
+  `#settingsButton`, `[data-action]`, `.reset-btn`, `.field input[type=text]` and `#drawerToggle`; keep them.
+
 ## Build and test
 
 ```sh
