@@ -66,7 +66,26 @@ inspect-arguments fuse is ever turned off, the smoke needs another way in.
   the full `--shots` set: PASS, 33 fields, 3MF and STL exported through the page, STL 5,740 triangles.
 - Exports through the real handlers, 1.0.3 tree against this one with the same app version: the STL is byte-identical
   and every 3MF entry matches once the save date and the random `p:UUID` values (new on every export) are masked.
-  `app/core` and the desktop handlers are unchanged. Hosted Windows CI and the signed release are recorded once they run.
+  `app/core` and the desktop handlers are unchanged.
+- **Hosted:** PR #6 CI passed on 79fdff8 (Linux checks and windows-latest tests, unsigned build and packaged launch).
+  Squash-merged as b7bc756.
+- **Release run 50453639787 published v1.1.0 at b7bc756 in about 4.5 minutes** (06:19:27 to 06:24:01 UTC):
+  - The helper script, the app EXE and the portable EXE are all `Valid` with the signer `CN=James Paull, O=James Paull,
+    L=New Bedford, S=ma, C=US` and a timestamp.
+  - The signed app launched (window after 11.2 s, smoke PASS).
+- **Assets checked again after download:** `SHA256SUMS.txt` matches:
+  - EXE: 100,424,952 bytes, `edc791a7...e33c4`.
+  - ZIP: 100,428,245 bytes, `6086ef73...885e4`.
+  - `update-manifest.json`: `069cfb98...d85ba`.
+  - The ZIP's `Ruckus Mount Builder.exe` is the same file as the EXE, and the manifest names that EXE and its hash.
+  - The EXE's Authenticode certificate chain ends in the James Paull certificate under Microsoft ID Verified CS EOC CA 04.
+- **Not run:** the real 1.0.3 to 1.1.0 update on the owner's PC.
+
+**README screenshots** come from the smoke script with software WebGL, so the part is drawn without a GPU:
+`ELECTRON_DISABLE_SANDBOX=1 xvfb-run -a -s "-screen 0 1600x1000x24" node scripts/smoke.cjs --software-gl --shots <dir>`
+on Linux (or the same `node` command on Windows). `hero.png` is `01-light`, `dark-theme.png` `02-dark`,
+`assembly-tips.png` `03-dark-tips`, `size-check.png` `09-light-errors` and `how-to-use.png` `14-light-how-to-use`. The
+Settings shots show the throwaway profile path, so they are not used in the README.
 
 ## Verified (before the first commit, 2026-12-18)
 

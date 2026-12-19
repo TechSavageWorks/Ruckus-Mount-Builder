@@ -13,6 +13,8 @@
 //   node scripts/smoke.cjs --exe "dist\Ruckus_Mount_Builder_1.0.0_Windows_x64.exe"
 //   options: --out shot.png   --shots <folder> (light, dark, narrow, dialogs, update notice)
 //            --timeout <seconds for start-up, default 240>   --keep (leave the window open)
+//            --software-gl (development copy only: Chromium's software WebGL, so a PC or Linux xvfb
+//            session without a usable GPU still draws the part, for README screenshots)
 // A development run uses a throwaway profile. An EXE run uses the real per-user profile
 // (%APPDATA%\Ruckus Mount Builder); its settings.json is restored afterwards.
 const fs = require('node:fs');
@@ -26,7 +28,7 @@ const root = path.resolve(__dirname, '..');
 const PRODUCT = 'Ruckus Mount Builder';
 
 function parseArgs(argv) {
-  const out = { exe: '', out: '', shots: '', timeout: 240, keep: false };
+  const out = { exe: '', out: '', shots: '', timeout: 240, keep: false, softwareGl: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--exe') out.exe = path.resolve(argv[++i]);
@@ -34,6 +36,7 @@ function parseArgs(argv) {
     else if (a === '--shots') out.shots = path.resolve(argv[++i]);
     else if (a === '--timeout') out.timeout = Number(argv[++i]) || 240;
     else if (a === '--keep') out.keep = true;
+    else if (a === '--software-gl') out.softwareGl = true;
     else throw Error('Unknown option ' + a);
   }
   return out;
@@ -155,6 +158,7 @@ async function main() {
     profile = path.join(work, 'profile');
     env.RMB_PROFILE_DIR = profile;
     command = require('electron'); args = ['--inspect=127.0.0.1:' + port, root];
+    if (opts.softwareGl) args.splice(1, 0, '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist');
   }
   const settingsFile = path.join(profile, 'settings.json');
   const savedSettings = fs.existsSync(settingsFile) ? fs.readFileSync(settingsFile) : null;

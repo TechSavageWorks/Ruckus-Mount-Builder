@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="900" alt="Ruckus Mount Builder main window: size sliders on the left, the fold-open mount in the 3D preview, hinge checks below and the Export 3MF for Bambu Studio button">
+  <img src="docs/images/hero.png" width="900" alt="Ruckus Mount Builder main window: size cards with sliders, defaults and ranges on the left, the fold-open mount in the 3D preview, hinge checks below and the Export 3MF for Bambu Studio button">
 </p>
 
 > An independent project. It is not affiliated with or endorsed by Ruckus Networks or CommScope; "Ruckus" only names
@@ -45,8 +45,9 @@ For people who 3D print wall mounts for Ruckus access points and want to adjust 
 
 - **Fold-open mount:** two wings joined by a thin printed hinge band under their bottom edges. Wing A carries the
   pegs; wing B folds open so both wings screw flat to the wall.
-- **Grouped sizes:** **Mount**, **Pegs**, **Screw holes**, **Legs** and **Hinge**, each with a slider, a number box,
-  a **?** tip and a reset button. Rarely changed sizes sit under **More settings**.
+- **Grouped sizes:** **Mount**, **Pegs**, **Screw holes**, **Legs** and **Hinge**. Each size has a slider, a number
+  box, a round **?** tip and a line with its default and range; **Reset** appears once you change it, and each card
+  counts the sizes you changed. Rarely changed sizes sit under **More settings**.
 - **Linked sizes follow automatically:** the end block length, inner screw holes, pan-head pocket top, bend groove
   depth and wing B's leg height are worked out from the other sizes exactly as in the Fusion design, so both leg sets
   stay the same distance from the pegs when you change the hinge gap or notch.
@@ -69,12 +70,28 @@ For people who 3D print wall mounts for Ruckus access points and want to adjust 
 - **Export STL:** the same part as a binary STL for any slicer.
 - **No personal data in exports:** no user names, account IDs, folder paths or serial numbers.
 
+### Look and feel
+
+- **One design with the other builders:** the same layout, cards and themed dialogs as Cable Buddy Builder and Frame
+  Builder, in this app's blue.
+- **Light, dark or Match Windows:** the theme button at the top right cycles them; **Settings > Appearance** has the
+  same choice.
+- **How to use (F1):** a short guide from sizes to the Bambu Studio file, next to **Assembly & print tips** in the
+  **?** menu.
+
 ## Screenshots
+
+<details>
+<summary>How to use (F1): from sizes to the Bambu Studio file</summary>
+
+<img src="docs/images/how-to-use.png" alt="The How to use dialog: set the sizes, watch the hinge checks, look at the part, export, keep your sizes">
+
+</details>
 
 <details>
 <summary>Dark theme</summary>
 
-<img src="docs/images/dark-theme.png" alt="Ruckus Mount Builder in the dark theme with the default mount in the 3D preview">
+<img src="docs/images/dark-theme.png" alt="Ruckus Mount Builder in the dark theme with the default mount in the 3D preview and every hinge check passing">
 
 </details>
 
@@ -88,7 +105,7 @@ For people who 3D print wall mounts for Ruckus access points and want to adjust 
 <details>
 <summary>A size out of range, marked in red while the last good part stays in view</summary>
 
-<img src="docs/images/size-check.png" alt="Mount length set to 9999 mm is marked in red with its 50 to 250 mm range, and the export buttons wait until it is fixed">
+<img src="docs/images/size-check.png" alt="Mount length set to 9999 mm is marked in red with its 50 to 250 mm range, the last good part stays in the preview, and the export buttons wait until it is fixed">
 
 </details>
 
@@ -120,18 +137,19 @@ slicer on the default sizes; printed parts with changed sizes are yours to test.
 
 1. **Download** `Ruckus_Mount_Builder_<version>_Windows_x64.zip`, extract it and run `Ruckus Mount Builder.exe`.
 2. **Change the sizes** in the left panel. Start with **Mount length** and **Peg spacing** for your access point,
-   then the **Hinge** group if your printer needs a wider or narrower gap.
+   then the **Hinge** group if your printer needs a wider or narrower gap. Press **F1** for a short guide.
 3. **Check the preview and the hinge checks** below it. Every check should show a green tick.
 4. Choose **Export 3MF for Bambu Studio**, pick where to save it and choose **Show in folder** in the message that
    appears.
-5. **Open the 3MF in Bambu Studio**, slice and print. Open **Help > Assembly & print tips** for folding and mounting.
+5. **Open the 3MF in Bambu Studio**, slice and print. Open **? > Assembly & print tips** for folding and mounting.
 
 > Print a test mount before a batch. Keep the part in the orientation the 3MF places it in, with no supports.
 
 ## How to use
 
-- **Change a size:** drag its slider, type in its box, or click the box and use the arrow keys. Hover the **?** for
-  what it does. The dot beside a label marks a changed size; its reset button puts it back.
+- **Change a size:** drag its slider, type in its box, or click the box and use the arrow keys. Click the round **?**
+  for what it does; the line under the slider shows its default and range. A changed size's name turns bold, and
+  **Reset** beside it puts it back.
 - **Linked sizes:** open **More settings** in a group to see the sizes that follow the others.
 - **Presets:** **Presets > Save current sizes as a preset...** stores the sizes under a name; pick a preset from the
   same menu to load it, or use its bin button to delete it. **Reset all to defaults** returns every size to the
@@ -152,8 +170,12 @@ With the 3D preview focused (click it or Tab to it first):
 | O | Switch between orthographic and perspective |
 | Home | Back to the 3D view |
 
-In a size box, **↑ / ↓** change the size by one step and **Shift + ↑ / ↓** by ten. **Esc** closes a tip, menu or
-dialog.
+In a size box, **↑ / ↓** change the size by one step and **Shift + ↑ / ↓** by ten. **F1** opens How to use from
+anywhere in the window, and **Esc** closes a tip, menu or dialog.
+
+- **Help:** the **?** at the top right opens **How to use**, **Assembly & print tips**, **Keyboard shortcuts**,
+  **Check for updates** and **About**. The gear opens **Settings**; the theme button cycles **Match Windows**,
+  **Light** and **Dark**.
 
 <details>
 <summary><b>What the hinge sizes do</b></summary>
@@ -171,8 +193,9 @@ The hinge checks below the preview turn red with the measured value when a chang
 
 ## Updates and settings
 
-Open **Help > Check for updates**, or the update section in **Settings** (the sliders button at the top right). If a
-newer release is available, choose **Download**, save your work, then **Install and restart**.
+Open **? > Check for updates**, or **App updates** in **Settings** (the gear at the top right). If a newer release is
+available, a notice appears at the bottom right: choose **Download update**, save your work, then **Review and restart** and
+**Install and restart**.
 While the installer gets ready, the dialog shows what it is checking and for how long; on a busy PC this can take a few
 minutes. You can also close the app then: the update installs as soon as it closes and the new version opens.
 
