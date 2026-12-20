@@ -5,7 +5,9 @@ open. Update it after every meaningful change.
 
 ## Current state
 
-- **Version:** 1.2.0: **Open in Bambu Studio** writes the project to `%APPDATA%\Ruckus Mount Builder\Opened in Bambu
+- **Version:** 1.2.1: a new icon (`assets/icon.svg`: an access point in its mount with Wi-Fi waves), regenerated with
+  `npm run icons`.
+  1.2.0: **Open in Bambu Studio** writes the project to `%APPDATA%\Ruckus Mount Builder\Opened in Bambu
   Studio` (newest 20 kept) and starts `bambu-studio.exe` with it, without a save dialog. **Save 3MF** and **Export STL**
   are unchanged. The 3MF bytes are the same as Save 3MF's.
   1.1.1: the update installer starts directly, without a bootstrap PowerShell (see the 1.0.3 to 1.1.0
@@ -113,6 +115,13 @@ Settings shots show the throwaway profile path, so they are not used in the READ
 
 - **Bambu Studio drops `Metadata/ruckus_mount_builder.json`** (the sizes used) when you re-save the project. The
   part and settings are unaffected.
+- **1.1.1 to 1.2.0 on the owner's PC (2026-12-20): rolled back twice** with "New application exited before health
+  confirmation": the helper started at once (the 1.1.1 fix worked), 1.2.0 opened and wrote its health receipt, then
+  its process was gone within seconds, so the helper restored 1.1.1. The same update run on windows-latest with the
+  real signed 1.1.1 and 1.2.0 (a temporary probe workflow starting the helper through `update-launch.cjs`) succeeded:
+  window confirmed about 15 s after the swap. Cause on that PC not yet known; since 1.2.1 `logs\app.log` records start
+  (with "opened by the update installer"), the installer confirmation, window close, child-process crashes and exit,
+  and the helper logs the receipt pid and the app processes still running. Read those after the next update there.
 - **Open in Bambu Studio is not yet tested on Windows with a real Bambu Studio** (CI has none): detection, the
   file write and the launch are covered by stub tests. If it does not open, the toast says why and the project is
   still in the Opened in Bambu Studio folder.

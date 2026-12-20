@@ -147,6 +147,7 @@ async function writeWindowHealth() {
     const ready = await mainWindow.webContents.executeJavaScript("Boolean(document.readyState === 'complete' && window.__rmbReady === true)", true);
     if (!ready || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return false;
     fs.writeFileSync(file, JSON.stringify({ token, version: app.getVersion(), pid: process.pid, windowVisible: true, rendererReady: true }), { flag: 'wx', mode: 0o600 });
+    log('Told the update installer that the window is open');
     return true;
   } catch (error) { return error.code === 'EEXIST'; }
 }
@@ -175,7 +176,7 @@ function createWindow() {
     mainWindow.show(); mainWindow.moveTop(); mainWindow.focus();
   });
   mainWindow.on('close', saveWindowState);
-  mainWindow.on('closed', () => { mainWindow = null; clearInterval(healthTimer); });
+  mainWindow.on('closed', () => { log('Window closed'); mainWindow = null; clearInterval(healthTimer); });
   mainWindow.webContents.on('did-finish-load', () => {
     if (mainWindow && !mainWindow.isVisible()) { mainWindow.show(); mainWindow.focus(); }
     updates.emit();
@@ -203,8 +204,14 @@ async function housekeeping() {
   updates.reportHousekeeping(await finishInstallJobs(storage()));
 }
 
+// Start, close and crash lines in app.log show why a copy closed (an update that rolled back on a
+// slow PC said only that the new version exited before it confirmed its window).
 const primaryInstance = app.requestSingleInstanceLock();
+log('Started ' + app.getVersion() + ' (pid ' + process.pid + (process.env.RMB_HEALTH_FILE ? ', opened by the update installer' : '') + ')' +
+  (primaryInstance ? '' : '; another copy is already open, so this one closes'));
 if (!primaryInstance) app.quit();
+app.on('child-process-gone', (_event, details) => log('A ' + details.type + ' process stopped: ' + details.reason + ' (exit code ' + details.exitCode + ')'));
+process.on('exit', code => log('Exited (code ' + code + ')'));
 app.on('second-instance', () => {
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -223,7 +230,7 @@ if (primaryInstance) app.whenReady().then(() => {
 app.on('web-contents-created', (_event, contents) => {
   contents.on('will-attach-webview', event => event.preventDefault());
 });
-app.on('before-quit', () => { stopSchedule?.(); clearInterval(healthTimer); clearInterval(housekeepingTimer); });
+app.on('before-quit', () => { log('Closing'); stopSchedule?.(); clearInterval(healthTimer); clearInterval(housekeepingTimer); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
 // Main-process-only hooks for tests and the smoke script. Nothing here is exposed to web content.
