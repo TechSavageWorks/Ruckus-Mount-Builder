@@ -27,7 +27,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $dir = 'C:\probe'; New-Item -ItemType Directory $dir | Out-Null
           foreach ($v in @($env:OLD, $env:NEW)) { gh release download "v$v" -R TechSavageWorks/Ruckus-Mount-Builder -p "Ruckus_Mount_Builder_${v}_Windows_x64.exe" -D $dir }
-          $storage = Join-Path $env:APPDATA 'Ruckus Mount Builder'; New-Item -ItemType Directory -Force $storage | Out-Null
+          $profileDir = Join-Path $env:APPDATA 'Ruckus Mount Builder'; $storage = Join-Path $profileDir 'updates'; New-Item -ItemType Directory -Force $storage | Out-Null
           $target = Join-Path $dir 'Ruckus Mount Builder.exe'
           Copy-Item (Join-Path $dir "Ruckus_Mount_Builder_$($env:OLD)_Windows_x64.exe") $target
           $newSha = (Get-FileHash (Join-Path $dir "Ruckus_Mount_Builder_$($env:NEW)_Windows_x64.exe") SHA256).Hash.ToLower()
@@ -46,12 +46,12 @@ jobs:
           $sw = [Diagnostics.Stopwatch]::StartNew()
           $launch = "require('./app/update-launch.cjs').launchWindowsHelper(process.argv[1], process.argv[2], process.argv[3]).then(r => console.log(JSON.stringify(r)))"
           node -e $launch $helper $jobFile $storage
-          for ($i = 0; $i -lt 900 -and -not (Test-Path (Join-Path $storage "result-$id.json")); $i++) { Start-Sleep 1 }
+          for ($i = 0; $i -lt 900 -and -not (Test-Path (Join-Path $storage "result-$id.json")); $i++) { Start-Sleep 1; if ($i % 20 -eq 0) { "t=$i"; Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'Ruckus|powershell' } | ForEach-Object { '  {0} <- {1} {2} {3}' -f $_.ProcessId, $_.ParentProcessId, $_.Name, $_.ExecutablePath } } }
           Start-Sleep 5
           "helper finished after $($sw.Elapsed)"
           '--- install.log'; Get-Content (Join-Path $storage 'install.log')
           '--- result'; Get-Content (Join-Path $storage "result-$id.json")
           '--- health'; Get-Content (Join-Path $storage "health-$id.txt") -ErrorAction SilentlyContinue
-          '--- logs'; Get-ChildItem -Recurse $storage | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 300
-          Get-ChildItem -Recurse (Join-Path $storage 'logs') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 80 }
+          '--- logs'; Get-ChildItem $storage | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 300
+          Get-ChildItem -Recurse (Join-Path $profileDir 'logs') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 80 }
           '--- processes'; Get-Process | Where-Object { $_.ProcessName -match 'Ruckus' } | Format-Table Id, ProcessName, MainWindowHandle, Path -AutoSize | Out-String -Width 300
