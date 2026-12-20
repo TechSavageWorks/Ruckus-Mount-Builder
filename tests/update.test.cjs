@@ -513,7 +513,7 @@ test('the install helper parses in Windows PowerShell', { skip: process.platform
   execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', code], { env: { ...process.env, RMB_PS1: file }, encoding: 'utf8' });
 });
 
-test('the install helper starts directly as a detached PowerShell, with no bootstrap process', async () => {
+test('the install helper starts through cmd start, which returns at once and outlives nothing of the app', async () => {
   const { launchWindowsHelper } = require('../app/update-launch.cjs');
   const folder = tmp('rmb-launch-');
   const helper = path.join(folder, 'helper-' + 'e'.repeat(24) + '.ps1'), job = path.join(folder, 'install-' + 'e'.repeat(24) + '.json');
@@ -526,41 +526,59 @@ test('the install helper starts directly as a detached PowerShell, with no boots
   };
   try {
     const r = await launchWindowsHelper(helper, job, folder, { spawn: fakeSpawn, platform: 'win32', env: { SystemRoot: 'C:\\Windows' } });
-    assert.equal(r.pid, 4321);
-    assert.equal(calls.length, 1, 'one process: the helper itself');
+    assert.equal(r.helperPid, null, 'the helper reports its own ID later');
+    assert.equal(calls.length, 1);
     const [{ file, args, options, child }] = calls;
-    assert.match(file, /WindowsPowerShell[\\/]v1\.0[\\/]powershell\.exe$/);
-    assert.deepEqual(args.slice(-4), ['-File', helper, '-JobFile', job]);
-    assert.ok(args.includes('-NoProfile'));
+    assert.match(file, /System32[\\/]cmd\.exe$/);
+    assert.deepEqual(args.slice(0, 3), ['/d', '/s', '/c']);
+    assert.match(args[3], /^"start "" \/min "C:\\Windows[\\/]System32[\\/]WindowsPowerShell[\\/]v1\.0[\\/]powershell\.exe" /);
+    assert.ok(args[3].includes(' -NoProfile ') && args[3].includes(' -WindowStyle Hidden '));
+    assert.ok(args[3].endsWith(`-File "${helper}" -JobFile "${job}""`));
     assert.equal(options.detached, true); assert.equal(options.windowsHide, true); assert.equal(options.cwd, folder);
-    assert.equal(options.stdio[0], 'ignore');
-    assert.ok(child.unrefed, 'the app does not wait for the helper');
-    assert.ok(fs.existsSync(r.helperLog) && fs.existsSync(path.join(folder, 'helper-' + 'e'.repeat(24) + '.out.log')));
-    // A helper that cannot start is reported, not waited on.
+    assert.equal(options.windowsVerbatimArguments, true);
+    assert.ok(child.unrefed, 'the app does not wait for the launcher');
+    assert.ok(fs.existsSync(r.helperLog));
+    // A launcher that cannot start is reported, not waited on; paths cmd would misread are refused.
     const failing = () => { const c = new EventEmitter(); setImmediate(() => c.emit('error', Object.assign(Error('spawn ENOENT'), { code: 'ENOENT' }))); return c; };
-    const helper2 = path.join(folder, 'helper-' + 'f'.repeat(24) + '.ps1');
-    await assert.rejects(launchWindowsHelper(helper2, job, folder, { spawn: failing, platform: 'win32', env: {} }), /could not start the installer/);
+    await assert.rejects(launchWindowsHelper(path.join(folder, 'helper-' + 'f'.repeat(24) + '.ps1'), job, folder, { spawn: failing, platform: 'win32', env: {} }), /could not start the installer/);
+    await assert.rejects(launchWindowsHelper(helper, job, path.join(folder, '100%'), { spawn: fakeSpawn, platform: 'win32', env: {} }), /Unsupported character/);
     await assert.rejects(launchWindowsHelper(helper, job, folder, { platform: 'linux' }), /Windows installer required/);
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 });
 
-test('a real detached helper reports the same process ID the app waits on', { skip: process.platform !== 'win32' && 'Windows only' }, async () => {
+test('the helper ID comes from its progress file; a helper that stops early is reported, another ready file is ignored', async () => {
+  const { waitForHelper } = require('../app/update-controller.cjs');
+  const folder = tmp('rmb-helper-pid-'), id = '9'.repeat(24);
+  const ready = path.join(folder, 'ready-' + id + '.json'), progressFile = path.join(folder, 'progress-' + id + '.json');
+  const result = path.join(folder, 'result-' + id + '.json');
+  let alive = true;
+  try {
+    const waiting = waitForHelper(ready, id, { pid: 1 }, result, path.join(folder, 'launch.log'),
+      { isRunning: pid => pid === 555 && alive, timeout: 5000, progressFile });
+    fs.writeFileSync(progressFile, JSON.stringify({ id, step: 'Windows installer started', helperPid: 555 }));
+    await new Promise(r => setTimeout(r, 450));
+    fs.writeFileSync(ready, JSON.stringify({ id, helperPid: 999 })); // not the helper that reported progress
+    await new Promise(r => setTimeout(r, 450));
+    fs.writeFileSync(result, JSON.stringify({ id, state: 'failed', message: 'Downloaded update digest mismatch' }));
+    alive = false;
+    await assert.rejects(waiting, /Downloaded update digest mismatch/);
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('a real helper started through cmd start runs, outlives its launcher and reports its own ID', { skip: process.platform !== 'win32' && 'Windows only' }, async () => {
   const { launchWindowsHelper } = require('../app/update-launch.cjs');
   const folder = tmp('rmb-launch-real-');
   const helper = path.join(folder, 'helper-' + '1'.repeat(24) + '.ps1'), job = path.join(folder, 'my job.json');
-  fs.writeFileSync(helper, "param([string]$JobFile)\n[IO.File]::WriteAllText((Join-Path (Split-Path -Parent $JobFile) 'pid.txt'), [string]$PID)\n");
-  const { spawn } = require('node:child_process');
-  let exit = null;
-  const watched = (...a) => { const c = spawn(...a); c.on('exit', (code, signal) => { exit = { code, signal }; }); return c; };
+  // Like update-install.ps1: wait a little (so the launcher is gone), then report its own process ID.
+  fs.writeFileSync(helper, "param([string]$JobFile)\nStart-Sleep -Seconds 3\n[IO.File]::WriteAllText((Join-Path (Split-Path -Parent $JobFile) 'pid.txt'), [string]$PID)\n");
   try {
-    const r = await launchWindowsHelper(helper, job, folder, { spawn: watched });
+    const r = await launchWindowsHelper(helper, job, folder);
     const pidFile = path.join(folder, 'pid.txt');
-    for (let i = 0; i < 600 && !fs.existsSync(pidFile) && !exit; i++) await new Promise(res => setTimeout(res, 200));
-    await new Promise(res => setTimeout(res, 500));
+    for (let i = 0; i < 600 && !fs.existsSync(pidFile); i++) await new Promise(res => setTimeout(res, 200));
     const read = f => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return '(none)'; } };
-    assert.ok(fs.existsSync(pidFile), 'helper wrote no pid file; exit ' + JSON.stringify(exit)
-      + '; stderr: ' + read(r.helperLog) + '; stdout: ' + read(r.helperLog.replace(/\.log$/, '.out.log')));
-    assert.equal(Number(fs.readFileSync(pidFile, 'utf8')), r.pid);
+    assert.ok(fs.existsSync(pidFile), 'the helper did not run; launcher log: ' + read(r.helperLog));
+    const helperPid = Number(fs.readFileSync(pidFile, 'utf8'));
+    assert.ok(Number.isSafeInteger(helperPid) && helperPid > 0 && helperPid !== r.pid);
   } finally {
     for (let i = 0; i < 20; i++) { try { fs.rmSync(folder, { recursive: true, force: true }); break; } catch { await new Promise(res => setTimeout(res, 250)); } }
   }

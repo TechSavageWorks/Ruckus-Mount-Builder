@@ -118,6 +118,7 @@ try {
   foreach($p in @($job.target,$job.payload,$job.stage,$job.storage)){Assert-Absolute $p}
   if((Split-Path -Leaf $JobFile) -cne ('install-'+$job.id+'.json') -or
      (Split-Path -Parent $JobFile) -ine $job.storage){throw 'Wrong installer job path'}
+  Step 'Windows installer started'
   if($job.payload -ine (Join-Path $job.storage ('update-'+$job.sha256+'.exe'))){throw 'Wrong payload path'}
   $stageName='.ruckus-mount-builder-update-'+$job.id
   $perUserStage=Join-Path $job.storage $stageName
