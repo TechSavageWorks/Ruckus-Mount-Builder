@@ -386,11 +386,14 @@
   }
   function updateExportButtons() {
     const ok = canExport();
-    for (const [id, format] of [['export3mf', '3mf'], ['exportStl', 'stl']]) {
+    const labels = { open: 'Open in Bambu Studio', '3mf': 'Save 3MF', stl: 'Export STL' };
+    const busy = { open: 'Opening...', '3mf': 'Saving...', stl: 'Saving...' };
+    const tips = { open: 'Open the project in Bambu Studio without saving it first', '3mf': 'Save the Bambu Studio project (3MF) where you choose', stl: 'Save the part alone as an STL' };
+    for (const [id, kind] of [['openBambu', 'open'], ['export3mf', '3mf'], ['exportStl', 'stl']]) {
       const b = $(id);
       b.disabled = !ok;
-      b.title = state.exporting ? 'Saving...' : ok ? '' : state.buildState === 'building' ? 'Wait for the part to finish building' : 'Fix the sizes marked in red first';
-      b.querySelector('.btn-label').textContent = state.exporting === format ? 'Saving...' : format === '3mf' ? 'Export 3MF for Bambu Studio' : 'Export STL';
+      b.title = state.exporting ? busy[state.exporting] : ok ? tips[kind] : state.buildState === 'building' ? 'Wait for the part to finish building' : 'Fix the sizes marked in red first';
+      b.querySelector('.btn-label').textContent = state.exporting === kind ? busy[kind] : labels[kind];
     }
   }
   async function exportAs(format) {
@@ -403,6 +406,29 @@
     if (res.ok) exportToast(res);
     else if (!res.canceled) D.toast({ kind: 'error', title: format === '3mf' ? 'The 3MF project was not saved' : 'The STL was not saved', text: res.message || 'The export did not finish.' });
   }
+  // Writes the project to the app's own folder and starts Bambu Studio with it: no save dialog. If
+  // Bambu Studio is not found where it is usually installed, the main process asks for it once.
+  async function openInBambu() {
+    if (!canExport()) return;
+    state.exporting = 'open'; updateExportButtons();
+    let res;
+    try { res = await rmb.openInBambu({ input: input() }); }
+    catch (error) { res = { ok: false, message: error.message }; }
+    state.exporting = null; updateExportButtons();
+    if (res.ok) {
+      D.toast({
+        kind: 'success', title: 'Opening in Bambu Studio', text: res.name,
+        detail: 'Bambu Studio can take a moment to start. To keep the project, use Save Project As in Bambu Studio, or Save 3MF here.',
+        actions: [{ label: 'Show in folder', iconName: 'folder', onClick: () => rmb.showInFolder(res.path) }],
+      });
+    } else if (!res.canceled) {
+      D.toast({ kind: 'error', title: 'Bambu Studio did not open the project', text: res.message || 'Something went wrong.',
+        actions: res.path ? [{ label: 'Show in folder', iconName: 'folder', onClick: () => rmb.showInFolder(res.path) }] : [] });
+    } else if (res.message) {
+      D.toast({ kind: 'info', title: 'Bambu Studio was not found', text: 'Install Bambu Studio, or choose Open in Bambu Studio again and pick bambu-studio.exe. Save 3MF still works.' });
+    }
+  }
+
   function exportToast(res) {
     const is3mf = res.format === '3mf';
     const open = async () => {
@@ -482,7 +508,7 @@
           step('Set the sizes', 'Each card on the left holds a group of sizes. Drag a slider or type a value. The ? next to a size explains it, and Reset puts back its default. More settings opens the sizes you rarely change.'),
           step('Watch the hinge checks', 'The strip under the preview measures the printed hinge. A green check passes; a red one tells you which size to change. Sizes the part cannot use are marked in red.'),
           step('Look at the part', 'Drag to rotate, right-drag or Shift-drag to pan and scroll to zoom. 3D, Front, Top and End jump to a view, and Fit brings the whole part back.'),
-          step('Export', 'Export 3MF for Bambu Studio saves a ready-to-slice project. Export STL saves the part alone for other slicers.'),
+          step('Export', 'Open in Bambu Studio opens the ready-to-slice project straight away. Save 3MF saves it where you choose, and Export STL saves the part alone for other slicers.'),
           step('Keep your sizes', 'Presets saves the current sizes under a name. The app also remembers the last sizes you used.')),
         h('p', { class: 'tips-note' }, 'Press F1 at any time to open this guide.')),
       actions: [
@@ -586,6 +612,7 @@
     D.menu($('presetsButton'), $('presetsMenu'), { onOpen: renderPresetsMenu });
     $('presetsButton').addEventListener('pointerdown', () => { loadPresets(); });
     $('resetAll').addEventListener('click', resetAll);
+    $('openBambu').addEventListener('click', openInBambu);
     $('export3mf').addEventListener('click', () => exportAs('3mf'));
     $('exportStl').addEventListener('click', () => exportAs('stl'));
     // Viewer toolbar

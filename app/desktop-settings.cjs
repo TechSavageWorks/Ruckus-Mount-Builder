@@ -81,6 +81,7 @@ function createSettingsStore(file, { log = () => {} } = {}) {
       theme: THEMES.includes(raw.theme) ? raw.theme : 'system',
       lastValues: cleanValues(raw.lastValues),
       lastExportFolder: typeof raw.lastExportFolder === 'string' ? raw.lastExportFolder : '',
+      bambuStudioPath: typeof raw.bambuStudioPath === 'string' ? raw.bambuStudioPath : '',
       presets: listPresets(raw),
       updates: {
         automatic: updates.automatic !== false,
@@ -126,6 +127,7 @@ function createSettingsStore(file, { log = () => {} } = {}) {
       mutate(raw => {
         if (isObject(patch.window)) raw.window = { ...(isObject(raw.window) ? raw.window : {}), ...patch.window };
         if (typeof patch.lastExportFolder === 'string') raw.lastExportFolder = patch.lastExportFolder;
+        if (typeof patch.bambuStudioPath === 'string') raw.bambuStudioPath = patch.bambuStudioPath;
         if (isObject(patch.updates)) {
           const u = isObject(raw.updates) ? raw.updates : {};
           if (typeof patch.updates.automatic === 'boolean') u.automatic = patch.updates.automatic;

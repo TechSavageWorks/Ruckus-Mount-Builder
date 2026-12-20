@@ -86,6 +86,7 @@ function registerIpc() {
   handle('rmb:schema', () => handlers.schema());
   handle('rmb:build', input => handlers.build(input));
   handle('rmb:export', request => handlers.exportFile(request));
+  handle('rmb:open-in-bambu', request => handlers.openInBambu(request));
   handle('rmb:settings-get', () => handlers.settingsGet());
   handle('rmb:settings-set', patch => {
     const next = handlers.settingsSet(patch);

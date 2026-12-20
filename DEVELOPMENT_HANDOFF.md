@@ -5,7 +5,10 @@ open. Update it after every meaningful change.
 
 ## Current state
 
-- **Version:** 1.1.1: the update installer starts directly, without a bootstrap PowerShell (see the 1.0.3 to 1.1.0
+- **Version:** 1.2.0: **Open in Bambu Studio** writes the project to `%APPDATA%\Ruckus Mount Builder\Opened in Bambu
+  Studio` (newest 20 kept) and starts `bambu-studio.exe` with it, without a save dialog. **Save 3MF** and **Export STL**
+  are unchanged. The 3MF bytes are the same as Save 3MF's.
+  1.1.1: the update installer starts directly, without a bootstrap PowerShell (see the 1.0.3 to 1.1.0
   update below).
   1.1.0: the shared builder look (as Cable Buddy Builder and Frame Builder 3.52.0, with this app's blue
   accent), default and range under every size, a How to use guide (F1) and a three-way theme button. Screen-only:
@@ -26,7 +29,7 @@ open. Update it after every meaningful change.
 
 | Area | Files |
 | --- | --- |
-| Desktop shell | `app/main.cjs` (window, IPC, logging), `app/preload.cjs` (`window.rmb`), `app/desktop-policy.cjs` (CSP, links, file names, window bounds), `app/desktop-settings.cjs` (atomic settings that keep unknown fields, presets), `app/desktop-handlers.cjs` (build, export, folders; lazy core loading, coalesced builds, atomic writes) |
+| Desktop shell | `app/main.cjs` (window, IPC, logging), `app/preload.cjs` (`window.rmb`), `app/desktop-policy.cjs` (CSP, links, file names, window bounds), `app/desktop-settings.cjs` (atomic settings that keep unknown fields, presets), `app/desktop-handlers.cjs` (build, export, Open in Bambu Studio, folders; lazy core loading, coalesced builds, atomic writes), `app/bambu-studio.cjs` (finds Bambu Studio: saved choice, Program Files and per-user folders, then the registry; starts it detached) |
 | Core (no Electron) | `app/core/params.cjs` (33 parameters in 5 groups, 5 derived), `app/core/geometry.cjs` (manifold-3d port of the Fusion v15 body), `app/core/checks.cjs` (hinge checks, opened reach), `app/core/stl.cjs`, `app/core/bambu3mf.cjs`, `app/core/zip.cjs`, `app/core/bambu/project_settings.json` |
 | Renderer | `app/ui/index.html`, `styles.css`, `app.js` (panel, presets, dialogs), `viewer.js` (WebGL2 viewer, no three.js), `updates.js`, `dialogs.js`, `icons.js`, `format.js` |
 | Updater | `app/update-core.cjs` (REPO, APP_ID, PRODUCT, manifest rules), `update-check.cjs`, `update-scheduler.cjs`, `update-download.cjs`, `update-staging.cjs`, `update-windows.cjs` (identity and same-signer check), `update-launch.cjs`, `update-housekeeping.cjs`, `update-controller.cjs` (state machine for the UI), `update-install.ps1` (signed helper) |
@@ -110,6 +113,9 @@ Settings shots show the throwaway profile path, so they are not used in the READ
 
 - **Bambu Studio drops `Metadata/ruckus_mount_builder.json`** (the sizes used) when you re-save the project. The
   part and settings are unaffected.
+- **Open in Bambu Studio is not yet tested on Windows with a real Bambu Studio** (CI has none): detection, the
+  file write and the launch are covered by stub tests. If it does not open, the toast says why and the project is
+  still in the Opened in Bambu Studio folder.
 - The ICO holds PNG entries only (as Frame Builder's).
 - **First real update (1.0.0 to 1.0.2, owner's PC, 2026-12-18):** the install dialog sat on "Preparing..." and the
   app did not close itself; the owner closed it, and the helper then installed 1.0.2. The cause was not confirmed (no
