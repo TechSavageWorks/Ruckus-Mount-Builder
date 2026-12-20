@@ -18,26 +18,36 @@ function friendlyCheckError(message) {
   return 'The update check did not finish (' + text.replace(/^Update check unavailable:\s*/, '') + '). It is not known whether a newer version exists.';
 }
 
+// Waits until the install helper reports ready-<id>.json. The helper is started through `cmd start`
+// (see update-launch.cjs), so the launcher exits at once and the helper's own process ID arrives in
+// its progress and ready files. Once that ID is known, a helper that stops before it is ready is
+// reported straight away; before that, only the timeout applies (Windows PowerShell has taken about
+// three minutes to start on a busy PC).
 async function waitForHelper(readyFile, id, child, resultFile, helperLog, { isRunning, timeout = 45000, progressFile = '', onStep = () => {} }) {
   const until = Date.now() + timeout;
-  let lastStep = '';
+  let lastStep = '', helperPid = Number.isSafeInteger(child?.helperPid) ? child.helperPid : null;
+  const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
   while (Date.now() < until) {
     if (progressFile && fs.existsSync(progressFile)) {
-      try {
-        const p = JSON.parse(fs.readFileSync(progressFile, 'utf8'));
-        if (p.id === id && typeof p.step === 'string' && p.step !== lastStep) { lastStep = p.step; onStep(p.step.slice(0, 120)); }
-      } catch { /* written again on the next step */ }
+      const p = readJson(progressFile); // null while it is being replaced; read again next time
+      if (p && p.id === id) {
+        if (helperPid === null && Number.isSafeInteger(p.helperPid) && p.helperPid > 0) helperPid = p.helperPid;
+        if (typeof p.step === 'string' && p.step !== lastStep) { lastStep = p.step; onStep(p.step.slice(0, 120)); }
+      }
     }
     if (fs.existsSync(resultFile)) {
-      const result = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
-      if (result.id === id && result.state !== 'success') throw Error(result.message);
+      const result = readJson(resultFile);
+      if (result && result.id === id && result.state !== 'success') throw Error(result.message);
     }
     if (fs.existsSync(readyFile)) {
-      const ready = JSON.parse(fs.readFileSync(readyFile, 'utf8'));
-      if (ready.id === id && ready.helperPid === child.pid && isRunning(child.pid)) return;
+      const ready = readJson(readyFile);
+      if (ready && ready.id === id && Number.isSafeInteger(ready.helperPid) && (helperPid === null || ready.helperPid === helperPid)
+        && isRunning(ready.helperPid)) return;
     }
-    if (!isRunning(child.pid)) {
-      const detail = fs.existsSync(helperLog) ? fs.readFileSync(helperLog, 'utf8').trim().slice(-2000) : '';
+    if (helperPid !== null && !isRunning(helperPid)) {
+      const result = readJson(resultFile);
+      const detail = result && result.id === id && result.message ? result.message
+        : fs.existsSync(helperLog) ? fs.readFileSync(helperLog, 'utf8').trim().slice(-2000) : '';
       throw Error('The Windows installer stopped before it was ready.' + (detail ? ' ' + detail : ' See install.log in the updates folder.'));
     }
     await new Promise(resolve => setTimeout(resolve, 200));
@@ -50,7 +60,7 @@ function createUpdateController({
   portablePath = () => '', canInstall = () => false, scheduled = () => false, desktopPath = () => '',
   operationBusy = async () => false, quit = () => {}, clock = Date.now,
   download, verifyIdentity, launchHelper, hashFile, stagePath, isRunning,
-  helperScript, helperTimeout = 420000,
+  helperScript, helperTimeout = 600000, // includes the helper's own PowerShell start (about 3 minutes on a busy PC)
 }) {
   let phase = 'idle', manual = false, message = '', errorKind = '', retryAfter = 0;
   let info = null, verified = null, installedVersion = '';
@@ -187,7 +197,7 @@ function createUpdateController({
         fs.writeFileSync(jobFile, JSON.stringify(job), { mode: 0o600, flag: 'wx' });
         fs.writeFileSync(helper, fs.readFileSync(helperScript), { mode: 0o600, flag: 'wx' });
         const child = await launchHelper(helper, jobFile, folder);
-        setStep('Windows installer started', true);
+        setStep('Waiting for the Windows installer to start', true);
         await waitForHelper(path.join(folder, 'ready-' + id + '.json'), id, child, path.join(folder, 'result-' + id + '.json'), child.helperLog,
           { isRunning, timeout: helperTimeout, progressFile: path.join(folder, 'progress-' + id + '.json'), onStep: text => setStep(text, true) });
         setStep('Closing to install', true);
