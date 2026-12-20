@@ -122,6 +122,9 @@ Settings shots show the throwaway profile path, so they are not used in the READ
   window confirmed about 15 s after the swap. Cause on that PC not yet known; since 1.2.1 `logs\app.log` records start
   (with "opened by the update installer"), the installer confirmation, window close, child-process crashes and exit,
   and the helper logs the receipt pid and the app processes still running. Read those after the next update there.
+- **1.1.1 to 1.2.1 on the owner's PC (2026-12-20): installed and restarted on its own** ("Update installed, 1.2.1 is
+  now running"), with the helper started by `cmd start`. Why the two 1.2.0 attempts closed is still unknown; if an
+  update rolls back again, read `logs\app.log` from the new version first.
 - **Open in Bambu Studio is not yet tested on Windows with a real Bambu Studio** (CI has none): detection, the
   file write and the launch are covered by stub tests. If it does not open, the toast says why and the project is
   still in the Opened in Bambu Studio folder.
