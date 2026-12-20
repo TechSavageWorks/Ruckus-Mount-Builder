@@ -1,0 +1,55 @@
+name: Probe update (temporary)
+# Temporary diagnostic, removed before merge: runs the real update helper on the published signed
+# releases (old -> new) and prints install.log, the result and the new app's log.
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [ ['1.1.1', '1.2.0'], ['1.0.2', '1.0.3'] ]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Run the helper
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ matrix.pair[0] }}
+          NEW: ${{ matrix.pair[1] }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'C:\probe'; New-Item -ItemType Directory $dir | Out-Null
+          foreach ($v in @($env:OLD, $env:NEW)) { gh release download "v$v" -R TechSavageWorks/Ruckus-Mount-Builder -p "Ruckus_Mount_Builder_${v}_Windows_x64.exe" -D $dir }
+          $storage = Join-Path $env:APPDATA 'Ruckus Mount Builder'; New-Item -ItemType Directory -Force $storage | Out-Null
+          $target = Join-Path $dir 'Ruckus Mount Builder.exe'
+          Copy-Item (Join-Path $dir "Ruckus_Mount_Builder_$($env:OLD)_Windows_x64.exe") $target
+          $newSha = (Get-FileHash (Join-Path $dir "Ruckus_Mount_Builder_$($env:NEW)_Windows_x64.exe") SHA256).Hash.ToLower()
+          $oldSha = (Get-FileHash $target SHA256).Hash.ToLower()
+          $payload = Join-Path $storage "update-$newSha.exe"
+          Copy-Item (Join-Path $dir "Ruckus_Mount_Builder_$($env:NEW)_Windows_x64.exe") $payload
+          $id = -join ((1..24) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+          $tok = -join ((1..48) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+          $parent = Start-Process ping -ArgumentList '-n','4','127.0.0.1' -PassThru -WindowStyle Hidden
+          $job = [ordered]@{ appId='com.techsavageworks.ruckusmountbuilder'; id=$id; target=$target; storage=$storage; payload=$payload;
+            version=$env:NEW; sha256=$newSha; oldSha256=$oldSha; healthToken=$tok; parentPid=$parent.Id;
+            stage=(Join-Path $storage ('.ruckus-mount-builder-update-'+$id)) }
+          $jobFile = Join-Path $storage "install-$id.json"
+          [IO.File]::WriteAllText($jobFile, ($job | ConvertTo-Json))
+          $helper = Join-Path $storage "helper-$id.ps1"; Copy-Item app/update-install.ps1 $helper
+          $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          & cmd.exe /d /s /c "`"start `"`" /min /wait `"$ps`" -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$helper`" -JobFile `"$jobFile`"`""
+          "helper finished after $($sw.Elapsed)"
+          '--- install.log'; Get-Content (Join-Path $storage 'install.log')
+          '--- result'; Get-Content (Join-Path $storage "result-$id.json")
+          '--- health'; Get-Content (Join-Path $storage "health-$id.txt") -ErrorAction SilentlyContinue
+          '--- logs'; Get-ChildItem -Recurse $storage | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 300
+          Get-ChildItem -Recurse (Join-Path $storage 'logs') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 80 }
+          '--- processes'; Get-Process | Where-Object { $_.ProcessName -match 'Ruckus' } | Format-Table Id, ProcessName, MainWindowHandle, Path -AutoSize | Out-String -Width 300
