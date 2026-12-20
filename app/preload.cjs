@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('rmb', Object.freeze({
   schema: () => call('rmb:schema'),
   build: input => call('rmb:build', input),
   exportFile: request => call('rmb:export', request),
+  openInBambu: request => call('rmb:open-in-bambu', request),
   settings: Object.freeze({
     get: () => call('rmb:settings-get'),
     set: patch => call('rmb:settings-set', patch),

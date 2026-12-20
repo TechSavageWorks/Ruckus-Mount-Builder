@@ -7,6 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { cleanValues } = require('./desktop-settings.cjs');
 const { exportFileName, fileFilters, externalUrl, FORMATS } = require('./desktop-policy.cjs');
+const bambu = require('./bambu-studio.cjs');
 
 const CORE_FILES = { params: 'params.cjs', geometry: 'geometry.cjs', checks: 'checks.cjs', stl: 'stl.cjs', bambu3mf: 'bambu3mf.cjs' };
 
@@ -87,6 +88,7 @@ function createBuildQueue(run) {
 function createHandlers({
   loadCore = defaultCoreLoader(), settings, dialog, shell, getWindow = () => null,
   appVersion = '0.0.0', downloadsDir = '', dataDir = '', log = () => {},
+  findBambuStudio = bambu.findBambuStudio, launchBambuStudio = bambu.openInBambuStudio,
 } = {}) {
   const modules = {};
   const core = name => {
@@ -150,6 +152,92 @@ function createHandlers({
     return downloadsDir;
   }
 
+  async function projectBytes(values, format) {
+    try {
+      const part = await partFor(values);
+      const bytes = format === '3mf'
+        ? core('bambu3mf').toBambu3mf(part, { name: 'Ruckus Mount (fold-open)', plateName: 'Ruckus Mount', values, appVersion })
+        : core('stl').toBinaryStl(part, 'Ruckus Mount Builder ' + appVersion + ' fold-open, gap ' + values.hinge_gap + ' mm');
+      return { ok: true, bytes };
+    } catch (error) {
+      log('Export failed before writing: ' + (error.stack || error.message));
+      return { ok: false, message: error.message || String(error) };
+    }
+  }
+
+  // Projects opened straight in Bambu Studio are written here, without a save dialog. The folder is
+  // the app's own, so a file of the same name is simply replaced; only the newest few are kept.
+  const openedFolder = () => path.join(dataDir, 'Opened in Bambu Studio');
+  const KEEP_OPENED = 20;
+  function pruneOpened(folder, keep) {
+    try {
+      const files = fs.readdirSync(folder).filter(n => /\.3mf$/i.test(n))
+        .map(n => ({ file: path.join(folder, n), time: fs.statSync(path.join(folder, n)).mtimeMs }))
+        .sort((a, b) => b.time - a.time);
+      for (const { file } of files.slice(keep)) { try { fs.rmSync(file, { force: true }); exported.delete(file.toLowerCase()); } catch { /* in use */ } }
+    } catch { /* nothing to prune */ }
+  }
+
+  async function bambuStudioPath(ask) {
+    const saved = settings ? settings.get().bambuStudioPath : '';
+    const found = await findBambuStudio({ saved });
+    if (found || !ask) return found;
+    const choice = await dialog.showOpenDialog(getWindow() || undefined, {
+      title: 'Find Bambu Studio (bambu-studio.exe)',
+      defaultPath: process.env.ProgramFiles || undefined,
+      buttonLabel: 'Use this Bambu Studio',
+      filters: [{ name: 'Bambu Studio', extensions: ['exe'] }],
+      properties: ['openFile', 'dontAddToRecent'],
+    });
+    if (!choice || choice.canceled || !choice.filePaths || !choice.filePaths[0]) return null;
+    const picked = path.resolve(choice.filePaths[0]);
+    if (!bambu.looksLikeBambu(picked)) throw Error('That is not Bambu Studio. Choose bambu-studio.exe in the Bambu Studio folder.');
+    try { settings && settings.setPrivate({ bambuStudioPath: picked }); } catch (error) { log('Could not remember Bambu Studio: ' + error.message); }
+    return picked;
+  }
+
+  async function openInBambu(request) {
+    if (exporting) return { ok: false, message: 'An export is already running.' };
+    exporting = true;
+    try {
+      let resolved;
+      try { resolved = resolveInput(request && request.input); }
+      catch (error) { return { ok: false, message: error.message }; }
+      if (resolved.errors.length) return { ok: false, message: 'Fix the sizes marked in red before opening the project.' };
+      const values = resolved.values;
+      let exe;
+      try { exe = await bambuStudioPath(true); }
+      catch (error) { return { ok: false, message: error.message }; }
+      if (!exe) return { ok: false, canceled: true, message: 'Bambu Studio was not found.' };
+      const made = await projectBytes(values, '3mf');
+      if (!made.ok) return made;
+      const folder = openedFolder();
+      fs.mkdirSync(folder, { recursive: true });
+      const name = exportFileName(values, '3mf');
+      const stem = name.replace(/\.3mf$/i, '');
+      let file = null, lastError = null;
+      // Bambu Studio may still hold the previous copy of this name open; then a numbered copy is used.
+      for (let n = 1; n <= 9 && !file; n++) {
+        const candidate = path.join(folder, n === 1 ? name : stem + ' (' + n + ').3mf');
+        try { await writeFileAtomic(candidate, made.bytes, { retries: 1 }); file = candidate; }
+        catch (error) { lastError = error; if (!['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) break; }
+      }
+      if (!file) {
+        log('Open in Bambu Studio: write failed: ' + (lastError && lastError.message));
+        return { ok: false, message: friendlyWriteError(lastError || Error('write failed'), path.join(folder, name)) };
+      }
+      exported.add(file.toLowerCase());
+      pruneOpened(folder, KEEP_OPENED);
+      try { await launchBambuStudio(exe, file); }
+      catch (error) {
+        log('Open in Bambu Studio failed: ' + error.message);
+        return { ok: false, path: file, message: error.message + ' The project was saved; open it from Bambu Studio\u2019s File menu.' };
+      }
+      log('Opened ' + file + ' (' + made.bytes.length + ' bytes) in ' + exe);
+      return { ok: true, path: file, name: path.basename(file), folder, format: '3mf', bytes: made.bytes.length, opened: true };
+    } finally { exporting = false; }
+  }
+
   async function exportFile(request) {
     const format = request && typeof request.format === 'string' ? request.format.toLowerCase() : '';
     if (!FORMATS[format]) return { ok: false, message: 'Choose 3MF or STL.' };
@@ -172,16 +260,9 @@ function createHandlers({
       if (!choice || choice.canceled || !choice.filePath) return { ok: false, canceled: true };
       let file = path.resolve(choice.filePath);
       if (path.extname(file).toLowerCase() !== '.' + FORMATS[format].extension) file += '.' + FORMATS[format].extension;
-      let bytes;
-      try {
-        const part = await partFor(values);
-        bytes = format === '3mf'
-          ? core('bambu3mf').toBambu3mf(part, { name: 'Ruckus Mount (fold-open)', plateName: 'Ruckus Mount', values, appVersion })
-          : core('stl').toBinaryStl(part, 'Ruckus Mount Builder ' + appVersion + ' fold-open, gap ' + values.hinge_gap + ' mm');
-      } catch (error) {
-        log('Export failed before writing: ' + (error.stack || error.message));
-        return { ok: false, message: error.message || String(error) };
-      }
+      const made = await projectBytes(values, format);
+      if (!made.ok) return made;
+      const bytes = made.bytes;
       try { await writeFileAtomic(file, bytes); }
       catch (error) {
         log('Export write failed: ' + error.message);
@@ -215,6 +296,8 @@ function createHandlers({
     },
     build: input => queuedBuild(input),
     exportFile,
+    openInBambu,
+    bambuStudio: async () => ({ path: await bambuStudioPath(false) || '' }),
     settingsGet: () => settings.get(),
     settingsSet: patch => settings.setPublic(patch, inputNames()),
     presetsList: () => settings.presets(),

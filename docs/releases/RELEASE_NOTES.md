@@ -1,3 +1,4 @@
-# Ruckus Mount Builder 1.1.1
+# Ruckus Mount Builder 1.2.0
 
-- **Install and restart** now starts the installer in seconds, skipping a Windows PowerShell start that took minutes on busy PCs and could stop the update before the app closed.
+- **Open in Bambu Studio** opens the project in Bambu Studio in one click, with no save dialog. Save 3MF and Export STL still ask where to save.
+- If Bambu Studio is not in its usual folder, the app asks for bambu-studio.exe once and remembers it.

@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="900" alt="Ruckus Mount Builder main window: size cards with sliders, defaults and ranges on the left, the fold-open mount in the 3D preview, hinge checks below and the Export 3MF for Bambu Studio button">
+  <img src="docs/images/hero.png" width="900" alt="Ruckus Mount Builder main window: size cards with sliders, defaults and ranges on the left, the fold-open mount in the 3D preview, hinge checks below and the Export STL, Save 3MF and Open in Bambu Studio buttons">
 </p>
 
 > An independent project. It is not affiliated with or endorsed by Ruckus Networks or CommScope; "Ruckus" only names
@@ -64,7 +64,10 @@ For people who 3D print wall mounts for Ruckus access points and want to adjust 
 
 ### Export
 
-- **Export 3MF for Bambu Studio:** a project file with the part centred on the bed, X1 Carbon 0.4 nozzle, Textured PEI
+- **Open in Bambu Studio:** one click builds the project and opens it in Bambu Studio, with no save dialog. The app
+  finds Bambu Studio in its usual folders; if it is installed elsewhere, pick `bambu-studio.exe` once and it is
+  remembered.
+- **Save 3MF:** the same Bambu Studio project, saved where you choose: a project file with the part centred on the bed, X1 Carbon 0.4 nozzle, Textured PEI
   plate, Bambu PLA Basic, 0.20 mm Standard, 4 walls, 10 % crosshatch infill, no brim and no supports. It contains no
   G-code: open it and slice in Bambu Studio, where you can still change the printer and filament.
 - **Export STL:** the same part as a binary STL for any slicer.
@@ -139,9 +142,9 @@ slicer on the default sizes; printed parts with changed sizes are yours to test.
 2. **Change the sizes** in the left panel. Start with **Mount length** and **Peg spacing** for your access point,
    then the **Hinge** group if your printer needs a wider or narrower gap. Press **F1** for a short guide.
 3. **Check the preview and the hinge checks** below it. Every check should show a green tick.
-4. Choose **Export 3MF for Bambu Studio**, pick where to save it and choose **Show in folder** in the message that
-   appears.
-5. **Open the 3MF in Bambu Studio**, slice and print. Open **? > Assembly & print tips** for folding and mounting.
+4. Choose **Open in Bambu Studio**: the project opens there straight away. To keep a copy somewhere else, choose
+   **Save 3MF** instead and pick where to save it.
+5. **Slice and print** in Bambu Studio. Open **? > Assembly & print tips** for folding and mounting.
 
 > Print a test mount before a batch. Keep the part in the orientation the 3MF places it in, with no supports.
 
@@ -156,7 +159,8 @@ slicer on the default sizes; printed parts with changed sizes are yours to test.
   Fusion v15 mount without touching your presets.
 - **View the part:** **Rotate** or **Pan** sets what dragging does; **Ortho** / **Perspective**; **3D**, **Front**,
   **Top** and **End** views; **Fit** frames the part. **Controls** lists the mouse and keyboard controls.
-- **Export:** **Export 3MF for Bambu Studio** or **Export STL**. The suggested file name includes the hinge gap,
+- **Export:** **Open in Bambu Studio** opens the project without saving it first; **Save 3MF** or **Export STL**
+  asks where to save. The file name includes the hinge gap,
   for example `Ruckus Mount - fold-open - gap 1.0 mm.3mf`.
 
 With the 3D preview focused (click it or Tab to it first):
@@ -210,6 +214,7 @@ the new version does not open.
 | Theme, last sizes, presets and window position | `%APPDATA%\Ruckus Mount Builder` (**Settings > Open folder**) |
 | Logs, update downloads and the rollback backup | `%APPDATA%\Ruckus Mount Builder` |
 | Exported 3MF and STL files | Where you save them (the app remembers the last folder) |
+| Projects opened in Bambu Studio | `%APPDATA%\Ruckus Mount Builder\Opened in Bambu Studio` (the newest 20 are kept) |
 | The app | `Ruckus Mount Builder.exe` in the folder you extracted it to |
 
 ## Troubleshooting
@@ -218,6 +223,9 @@ the new version does not open.
   panel names it.
 - **A hinge check is red:** the change leaves too little band, air or plastic around the hinge. Undo the last change or
   adjust the hinge sizes until every check is green.
+- **Open in Bambu Studio asks for `bambu-studio.exe`:** Bambu Studio is not in its usual folder. Pick
+  `bambu-studio.exe` in its install folder (for example `C:\Program Files\Bambu Studio`); the app remembers it. If
+  Bambu Studio is not installed, use **Save 3MF** or **Export STL**.
 - **Bambu Studio asks about the printer or filament:** the project is set up for the X1 Carbon with PLA Basic. Choose
   your own printer and filament in Bambu Studio before slicing.
 - **Update check failed:** check your connection and use **Check again**. A failed check does not mean you are up to

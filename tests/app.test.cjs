@@ -11,6 +11,7 @@ const vm = require('node:vm');
 const Module = require('node:module');
 
 const policy = require('../app/desktop-policy.cjs');
+const bambu = require('../app/bambu-studio.cjs');
 const { createSettingsStore, cleanValues, presetName } = require('../app/desktop-settings.cjs');
 const { createHandlers, createBuildQueue, writeFileAtomic, transferablePart } = require('../app/desktop-handlers.cjs');
 const F = require('../app/ui/format.js');
@@ -174,7 +175,7 @@ function harness(options = {}) {
   const dialog = { showSaveDialog: async (_win, opts) => { dialog.last = opts; return options.cancel ? { canceled: true } : { canceled: false, filePath: saveAs }; } };
   const shell = { openPath: async p => { opened.push(['open', p]); return ''; }, showItemInFolder: p => opened.push(['show', p]), openExternal: async u => opened.push(['external', u]) };
   const core = options.core || stubCore(options);
-  const handlers = createHandlers({ loadCore: core.loadCore, settings, dialog, shell, appVersion: '1.2.3', downloadsDir: folder, dataDir: path.join(folder, 'profile') });
+  const handlers = createHandlers({ loadCore: core.loadCore, settings, dialog, shell, appVersion: '1.2.3', downloadsDir: folder, dataDir: path.join(folder, 'profile'), ...(options.extra || {}) });
   fs.mkdirSync(path.join(folder, 'out'));
   return { folder, settings, dialog, shell, opened, handlers, core, setSaveAs: p => { saveAs = p; }, cleanup: () => fs.rmSync(folder, { recursive: true, force: true }) };
 }
@@ -377,7 +378,7 @@ function loadPreload() {
 test('preload exposes only window.rmb, and every channel it uses is handled in main', async () => {
   const { api, invoked, listeners } = loadPreload();
   assert(Object.isFrozen(api));
-  await api.info(); await api.schema(); await api.build({ a: 1 }); await api.exportFile({ format: '3mf' });
+  await api.info(); await api.schema(); await api.build({ a: 1 }); await api.exportFile({ format: '3mf' }); await api.openInBambu({});
   await api.settings.get(); await api.settings.set({ theme: 'dark' });
   await api.presets.list(); await api.presets.save('n', {}); await api.presets.remove('n');
   await api.openPath('x'); await api.showInFolder('x'); await api.openDataFolder(); await api.openExternal('https://github.com');
@@ -498,4 +499,106 @@ test('renderer scripts parse and reference only ids that exist in index.html', (
     new vm.Script(src, { filename: file });
     for (const [, id] of src.matchAll(/(?:\$|getElementById)\('([A-Za-z][\w-]*)'\)/g)) assert(ids.has(id), file + ' uses #' + id);
   }
+});
+
+// ---------- Open in Bambu Studio ----------
+test('Bambu Studio is found in the usual folders, the saved choice or the registry', async () => {
+  const env = { ProgramFiles: 'C:\\Program Files', ProgramW6432: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' };
+  const candidates = bambu.candidatePaths(env);
+  assert.equal(candidates[0], 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe');
+  assert.ok(candidates.includes('C:\\Users\\u\\AppData\\Local\\Programs\\Bambu Studio\\bambu-studio.exe'));
+  assert.equal(new Set(candidates).size, candidates.length, 'no duplicate folders');
+
+  assert.equal(bambu.parseRegValue('\r\nHKEY\\x\r\n    InstallLocation    REG_SZ    D:\\Apps\\Bambu Studio\r\n', 'InstallLocation')[0], 'D:\\Apps\\Bambu Studio\\bambu-studio.exe');
+  assert.equal(bambu.parseRegValue('    DisplayIcon    REG_SZ    D:\\B\\bambu-studio.exe,0', 'DisplayIcon'), 'D:\\B\\bambu-studio.exe');
+  assert.equal(bambu.parseRegValue('    (Default)    REG_SZ    "D:\\B S\\bambu-studio.exe" "%1"', ''), 'D:\\B S\\bambu-studio.exe');
+  assert.equal(bambu.parseRegValue('ERROR: not found', 'InstallLocation'), null);
+  assert.equal(bambu.looksLikeBambu('C:\\x\\bambu-studio.exe'), true);
+  assert.equal(bambu.looksLikeBambu('C:\\Windows\\System32\\cmd.exe'), false);
+
+  const has = files => f => files.includes(f);
+  const none = (_c, _a, _o, cb) => cb(Error('missing'), '');
+  assert.equal(await bambu.findBambuStudio({ platform: 'linux' }), null);
+  assert.equal(await bambu.findBambuStudio({ platform: 'win32', env, run: none, exists: has([candidates[0]]) }), candidates[0]);
+  assert.equal(await bambu.findBambuStudio({ platform: 'win32', env, run: none, saved: 'E:\\BS\\bambu-studio.exe', exists: has(['E:\\BS\\bambu-studio.exe', candidates[0]]) }), 'E:\\BS\\bambu-studio.exe');
+  assert.equal(await bambu.findBambuStudio({ platform: 'win32', env, run: none, saved: 'C:\\evil.exe', exists: () => false }), null, 'a non-Bambu saved path is ignored');
+  const reg = (_c, args, _o, cb) => cb(null, args[1].endsWith('Uninstall\\Bambu Studio') && args[3] === 'InstallLocation' ? '    InstallLocation    REG_SZ    F:\\Bambu Studio\n' : '');
+  assert.equal(await bambu.findBambuStudio({ platform: 'win32', env, run: reg, exists: has(['F:\\Bambu Studio\\bambu-studio.exe']) }), 'F:\\Bambu Studio\\bambu-studio.exe');
+});
+
+test('Bambu Studio is started detached with the project, and a start failure is reported', async () => {
+  const { EventEmitter } = require('node:events');
+  const calls = [];
+  const fake = fail => (exe, args, opts) => {
+    calls.push({ exe, args, opts });
+    const child = new EventEmitter(); child.pid = 42; child.unref = () => { child.unrefed = true; };
+    setImmediate(() => fail ? child.emit('error', Error('ENOENT')) : child.emit('spawn'));
+    return child;
+  };
+  assert.deepEqual(await bambu.openInBambuStudio('C:\\B\\bambu-studio.exe', 'C:\\p\\a.3mf', { spawn: fake(false) }), { pid: 42 });
+  assert.deepEqual(calls[0].args, ['C:\\p\\a.3mf']);
+  assert.equal(calls[0].opts.detached, true);
+  await assert.rejects(bambu.openInBambuStudio('C:\\B\\bambu-studio.exe', 'C:\\p\\a.3mf', { spawn: fake(true) }), /did not start/);
+});
+
+test('Open in Bambu Studio writes the project to the app folder without a save dialog and launches it', async () => {
+  const launched = [];
+  const h = harness({ extra: { findBambuStudio: async () => 'C:\\B\\bambu-studio.exe', launchBambuStudio: async (exe, file) => { launched.push([exe, file]); } } });
+  try {
+    const r = await h.handlers.openInBambu({ input: { peg_spacing: 80, hinge_gap: 1 } });
+    assert.equal(r.ok, true, r.message);
+    assert.equal(r.opened, true);
+    assert.equal(h.dialog.last, undefined, 'no save dialog');
+    assert.equal(path.dirname(r.path), path.join(h.folder, 'profile', 'Opened in Bambu Studio'));
+    assert.equal(r.name, 'Ruckus Mount - fold-open - gap 1.0 mm.3mf');
+    assert.equal(fs.readFileSync(r.path, 'latin1').slice(0, 4), 'PK\u0003\u0004');
+    assert.deepEqual(launched, [['C:\\B\\bambu-studio.exe', r.path]]);
+    assert.deepEqual(h.handlers.showInFolder(r.path), { ok: true }, 'the opened copy can be shown');
+    assert.equal(h.settings.get().lastExportFolder || '', '', 'the save folder is not changed');
+    // Opening again replaces the same file.
+    const again = await h.handlers.openInBambu({ input: { peg_spacing: 80, hinge_gap: 1 } });
+    assert.equal(again.path, r.path);
+    assert.deepEqual(fs.readdirSync(path.dirname(r.path)), [r.name]);
+    // Sizes in red are refused before anything is written or started.
+    const bad = await h.handlers.openInBambu({ input: { peg_spacing: 200 } });
+    assert.equal(bad.ok, false);
+    assert.match(bad.message, /marked in red/);
+    assert.equal(launched.length, 2);
+  } finally { h.cleanup(); }
+});
+
+test('Open in Bambu Studio asks for bambu-studio.exe when it is not found, and remembers it', async () => {
+  const launched = [];
+  let finds = 0;
+  const h = harness({ extra: { findBambuStudio: async ({ saved }) => { finds++; return saved || null; }, launchBambuStudio: async (exe, file) => { launched.push([exe, file]); } } });
+  try {
+    let pick = { canceled: true, filePaths: [] };
+    h.dialog.showOpenDialog = async (_w, opts) => { h.dialog.lastOpen = opts; return pick; };
+    const canceled = await h.handlers.openInBambu({ input: {} });
+    assert.deepEqual([canceled.ok, canceled.canceled], [false, true]);
+    assert.equal(launched.length, 0);
+    assert.ok(!fs.existsSync(path.join(h.folder, 'profile', 'Opened in Bambu Studio')), 'nothing written when canceled');
+
+    pick = { canceled: false, filePaths: [path.join(h.folder, 'notepad.exe')] };
+    assert.match((await h.handlers.openInBambu({ input: {} })).message, /not Bambu Studio/);
+
+    const exe = path.join(h.folder, 'Bambu Studio', 'bambu-studio.exe');
+    pick = { canceled: false, filePaths: [exe] };
+    const r = await h.handlers.openInBambu({ input: {} });
+    assert.equal(r.ok, true, r.message);
+    assert.equal(h.settings.get().bambuStudioPath, exe);
+    assert.deepEqual(launched, [[exe, r.path]]);
+    assert.deepEqual(await h.handlers.bambuStudio(), { path: exe });
+    assert.ok(finds >= 4);
+  } finally { h.cleanup(); }
+});
+
+test('Open in Bambu Studio keeps the saved project when Bambu Studio does not start', async () => {
+  const h = harness({ extra: { findBambuStudio: async () => 'C:\\B\\bambu-studio.exe', launchBambuStudio: async () => { throw Error('Bambu Studio did not start: ENOENT'); } } });
+  try {
+    const r = await h.handlers.openInBambu({ input: {} });
+    assert.equal(r.ok, false);
+    assert.ok(fs.existsSync(r.path));
+    assert.match(r.message, /did not start.*project was saved/);
+  } finally { h.cleanup(); }
 });
