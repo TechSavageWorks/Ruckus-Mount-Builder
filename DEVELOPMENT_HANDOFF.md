@@ -5,7 +5,9 @@ open. Update it after every meaningful change.
 
 ## Current state
 
-- **Version:** 1.2.0: **Open in Bambu Studio** writes the project to `%APPDATA%\Ruckus Mount Builder\Opened in Bambu
+- **Version:** 1.2.1: a new icon (`assets/icon.svg`: an access point in its mount with Wi-Fi waves), regenerated with
+  `npm run icons`.
+  1.2.0: **Open in Bambu Studio** writes the project to `%APPDATA%\Ruckus Mount Builder\Opened in Bambu
   Studio` (newest 20 kept) and starts `bambu-studio.exe` with it, without a save dialog. **Save 3MF** and **Export STL**
   are unchanged. The 3MF bytes are the same as Save 3MF's.
   1.1.1: the update installer starts directly, without a bootstrap PowerShell (see the 1.0.3 to 1.1.0

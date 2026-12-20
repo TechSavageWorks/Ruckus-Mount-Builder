@@ -1,4 +1,3 @@
-# Ruckus Mount Builder 1.2.0
+# Ruckus Mount Builder 1.2.1
 
-- **Open in Bambu Studio** opens the project in Bambu Studio in one click, with no save dialog. Save 3MF and Export STL still ask where to save.
-- If Bambu Studio is not in its usual folder, the app asks for bambu-studio.exe once and remembers it.
+- **New app icon:** an access point in its wall mount with Wi-Fi waves, so the app is easy to spot on the taskbar and desktop.
