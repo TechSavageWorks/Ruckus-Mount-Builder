@@ -43,9 +43,11 @@ jobs:
           $jobFile = Join-Path $storage "install-$id.json"
           [IO.File]::WriteAllText($jobFile, ($job | ConvertTo-Json))
           $helper = Join-Path $storage "helper-$id.ps1"; Copy-Item app/update-install.ps1 $helper
-          $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
           $sw = [Diagnostics.Stopwatch]::StartNew()
-          & cmd.exe /d /s /c "`"start `"`" /min /wait `"$ps`" -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$helper`" -JobFile `"$jobFile`"`""
+          $launch = "require('./app/update-launch.cjs').launchWindowsHelper(process.argv[1], process.argv[2], process.argv[3]).then(r => console.log(JSON.stringify(r)))"
+          node -e $launch $helper $jobFile $storage
+          for ($i = 0; $i -lt 900 -and -not (Test-Path (Join-Path $storage "result-$id.json")); $i++) { Start-Sleep 1 }
+          Start-Sleep 5
           "helper finished after $($sw.Elapsed)"
           '--- install.log'; Get-Content (Join-Path $storage 'install.log')
           '--- result'; Get-Content (Join-Path $storage "result-$id.json")
