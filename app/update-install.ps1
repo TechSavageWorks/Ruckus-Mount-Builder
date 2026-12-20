@@ -199,7 +199,11 @@ try {
         if(-not $live){$newExited=$true}
       }
     } catch { }
-    if($newExited){throw 'New application exited before health confirmation'}
+    if($newExited){
+      $running=@(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -ieq (Split-Path -Leaf $job.target) } | ForEach-Object { [string]$_.ProcessId })
+      Log ('New version confirmed its window from pid '+$receipt.pid+', which then closed; app processes still running: '+($running -join ', '))
+      throw 'New application exited before health confirmation'
+    }
   }
   if(-not $healthy){throw 'New app did not confirm a responsive visible window'}
   Result 'success' 'The new version opened successfully.'
