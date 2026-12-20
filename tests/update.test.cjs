@@ -549,10 +549,17 @@ test('a real detached helper reports the same process ID the app waits on', { sk
   const folder = tmp('rmb-launch-real-');
   const helper = path.join(folder, 'helper-' + '1'.repeat(24) + '.ps1'), job = path.join(folder, 'my job.json');
   fs.writeFileSync(helper, "param([string]$JobFile)\n[IO.File]::WriteAllText((Join-Path (Split-Path -Parent $JobFile) 'pid.txt'), [string]$PID)\n");
+  const { spawn } = require('node:child_process');
+  let exit = null;
+  const watched = (...a) => { const c = spawn(...a); c.on('exit', (code, signal) => { exit = { code, signal }; }); return c; };
   try {
-    const r = await launchWindowsHelper(helper, job, folder);
+    const r = await launchWindowsHelper(helper, job, folder, { spawn: watched });
     const pidFile = path.join(folder, 'pid.txt');
-    for (let i = 0; i < 600 && !fs.existsSync(pidFile); i++) await new Promise(res => setTimeout(res, 200));
+    for (let i = 0; i < 600 && !fs.existsSync(pidFile) && !exit; i++) await new Promise(res => setTimeout(res, 200));
+    await new Promise(res => setTimeout(res, 500));
+    const read = f => { try { return fs.readFileSync(f, 'utf8').trim(); } catch { return '(none)'; } };
+    assert.ok(fs.existsSync(pidFile), 'helper wrote no pid file; exit ' + JSON.stringify(exit)
+      + '; stderr: ' + read(r.helperLog) + '; stdout: ' + read(r.helperLog.replace(/\.log$/, '.out.log')));
     assert.equal(Number(fs.readFileSync(pidFile, 'utf8')), r.pid);
   } finally {
     for (let i = 0; i < 20; i++) { try { fs.rmSync(folder, { recursive: true, force: true }); break; } catch { await new Promise(res => setTimeout(res, 250)); } }
