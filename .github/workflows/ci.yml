@@ -52,6 +52,10 @@ jobs:
       - run: node --test "tests/*.test.cjs"
       - name: Build the unsigned portable app
         run: npx electron-builder --win portable --x64 --publish never
+      - name: Signed files are reused from the published release (signs nothing)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-signed.cjs --check
       - name: Launch the packaged app and wait for its window
         shell: pwsh
         run: |

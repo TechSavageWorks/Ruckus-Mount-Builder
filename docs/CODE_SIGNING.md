@@ -20,12 +20,23 @@ Releases are Authenticode signed with [Azure Artifact Signing](https://learn.mic
   `techsavageworks-org-release`: `claims['sub'] matches 'repo:TechSavageWorks*:environment:release'` with
   `repository_owner_id` 365274365. It covers this repository without a per-repository entry. (This repository's
   own subject is `repo:TechSavageWorks@365274365/Ruckus-Mount-Builder@1502362666:environment:release`.)
-- The workflow signs, in order: `app/update-install.ps1` (before packaging, so the copy inside the app is signed),
+- The workflow signs, in order: `app/update-install.ps1` if it changed since the latest release (before packaging, so the
+  copy inside the app is signed),
   `Ruckus Mount Builder.exe` inside the unpacked app, then the portable `Ruckus_Mount_Builder_<version>_Windows_x64.exe`
   built around it. `Get-AuthenticodeSignature` must report all three `Valid` with a timestamp and the same signer,
   or the run stops before anything is published.
 - After publication the workflow downloads the release again and checks every asset against `SHA256SUMS.txt`,
   that the tag points at the built commit and that the downloaded EXE is still validly signed.
+
+## Never sign the same file twice
+
+The owner's rule (2026-12-30): a file that is already signed and has not changed is never signed again. Every signature counts toward the account's monthly allowance, which all his apps share.
+
+`scripts/reuse-signed.cjs` opens the latest published portable EXE before a release is built and takes the signed `app/update-install.ps1` out of it. A copy is used only when it is exactly the file at hand plus a `Valid`, timestamped signature from the expected signer. Only what changed is signed, so a normal release uses two signatures: the app and the portable EXE.
+
+When a file has **not** changed since that release but its signed copy can't be used, the release stops before it signs anything. Find out why (line endings, the package's layout, the signer); don't work around it. To sign everything again on purpose, run the workflow by hand from `main` with **resign** ticked.
+
+CI runs `node scripts/reuse-signed.cjs --check` against the published release. It uses no signature.
 
 ## What the app checks before installing an update
 

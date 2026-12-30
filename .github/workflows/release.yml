@@ -17,6 +17,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      resign:
+        description: Sign every file again, even those the latest release already has signed
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -74,8 +79,16 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           allow-no-subscriptions: true
 
-      - name: Sign the update helper script
+      - name: Reuse what the latest release already has signed (stops before signing when that fails)
+        id: reuse
         if: steps.ver.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESIGN: ${{ inputs.resign && '1' || '' }}
+        run: node scripts/reuse-signed.cjs
+
+      - name: Sign the update helper script
+        if: steps.ver.outputs.new == 'true' && steps.reuse.outputs.sign_script == 'true'
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
         with:
           endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}

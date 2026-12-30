@@ -17,7 +17,9 @@ Follow the [shared release standard](https://github.com/TechSavageWorks/.github/
 3. A push to main with a new version publishes a signed release (`.github/workflows/release.yml`); a version that
    already has a release is never rebuilt or replaced. Never overwrite a published tag or asset.
 4. Releases are signed with Azure Artifact Signing (docs/CODE_SIGNING.md). The workflow refuses to publish anything
-   unsigned. Never add client secrets or certificate files.
+   unsigned. Never add client secrets or certificate files. Never sign again what is already signed (owner,
+   2026-12-30): unchanged files keep the signature from the latest release, and a release stops before signing when
+   that fails (`scripts/reuse-signed.cjs`).
 5. Never re-run tests that already passed on the same tree; the release job relies on the pull request's CI and only
    launches the signed package once.
 6. Windows CI and release jobs run on GitHub-hosted `windows-latest`: Electron needs an interactive desktop to show a
